@@ -9,7 +9,8 @@ export type SoftDeletableCollection =
   | 'travels'
   | 'culture'
   | 'journal'
-  | 'collections';
+  | 'collections'
+  | 'timeline';
 
 export interface AdminSiteConfigPublic {
   siteTitle: string;
@@ -224,6 +225,23 @@ export interface AdminCollectionItemRecord {
   publicUrl: string | null;
   year: string | null;
   order: number;
+  createdAtIso?: string;
+  updatedAtIso?: string;
+}
+
+export interface AdminTimelineRecord {
+  id: string;
+  ownerId: string;
+  yearLabel: string;
+  period: string;
+  locationLabel: string;
+  title: string;
+  summary: string;
+  order: number;
+  visibility: Visibility;
+  status: RecordStatus;
+  trashedAtIso?: string;
+  publishedAtIso?: string;
   createdAtIso?: string;
   updatedAtIso?: string;
 }

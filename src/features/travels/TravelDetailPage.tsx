@@ -5,7 +5,8 @@ import { fetchPublicTravelBySlug, formatEditorialDate } from '@/lib/publicReposi
 import { useAsyncData } from '@/lib/useAsyncData';
 import { CinematicFrame, FigureCaption, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
-import { EditorialEmptyState } from '@/components/PublicPagePrimitives';
+import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
+import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 import { VisualLightbox, type LightboxMediaItem } from '@/components/VisualLightbox';
 import type { PublicMedia } from '@/types/publicData';
@@ -88,14 +89,18 @@ export function TravelDetailPage() {
 
   return (
     <article className="w-full">
+      <ReadingProgressBar />
       <header className="max-w-[1360px] mx-auto px-6 md:px-10 pt-12 md:pt-16 pb-10 space-y-6">
-        <Link
-          to="/travels"
-          className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          All travel chapters
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Link
+            to="/travels"
+            className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            All travel chapters
+          </Link>
+          <CopyLinkButton />
+        </div>
 
         <div className="max-w-4xl space-y-4">
           <MetadataLine

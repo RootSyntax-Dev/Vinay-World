@@ -29,6 +29,13 @@ function getSeoForPath(pathname: string): RouteSeoEntry {
         'Read personal chapters, interests, and evolving notes inside the living archive of Vinay.World.',
     };
   }
+  if (pathname === '/timeline') {
+    return {
+      title: 'Timeline — Footprints & Milestones | Vinay.World',
+      description:
+        'A vertical life timeline tracing places lived, seasons turned, and key milestones on Vinay.World.',
+    };
+  }
   if (pathname === '/visuals') {
     return {
       title: 'Visuals — Photography & Motion Archive | Vinay.World',

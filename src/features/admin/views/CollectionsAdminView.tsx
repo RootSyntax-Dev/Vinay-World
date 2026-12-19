@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createCollectionShelf,
@@ -27,6 +27,7 @@ import {
   UnsavedIndicator,
   VisibilityLabel,
 } from '../components/AdminPrimitives';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import type {
   AdminCollectionItemRecord,
   AdminCollectionRecord,
@@ -65,6 +66,7 @@ export function CollectionsAdminView() {
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   // Add item inline form
@@ -122,6 +124,15 @@ export function CollectionsAdminView() {
 
   const selected = shelves.find((s) => s.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  useUnsavedChangesGuard(dirty);
+
+  const requestSwitch = (action: () => void) => {
+    if (dirty) {
+      setPendingAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const handleSave = async () => {
     if (!user) return;
@@ -224,7 +235,7 @@ export function CollectionsAdminView() {
         title="Curated Shelves & Items"
         description="Organize themed collections and manage their nested items."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Shelf</span>
           </EditorialButton>
@@ -242,7 +253,7 @@ export function CollectionsAdminView() {
               <li key={shelf.id}>
                 <button
                   type="button"
-                  onClick={() => void selectShelf(shelf)}
+                  onClick={() => requestSwitch(() => void selectShelf(shelf))}
                   className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                     selectedId === shelf.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                   }`}
@@ -276,9 +287,20 @@ export function CollectionsAdminView() {
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
-                <EditorialButton variant="secondary" size="sm" disabled={busy} onClick={() => void handleVisibility('draft')}>
-                  Unpublish
-                </EditorialButton>
+                <>
+                  <a
+                    href={`/collections/${encodeURIComponent(selected.slug)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                  >
+                    <span>View Live</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                  <EditorialButton variant="secondary" size="sm" disabled={busy} onClick={() => void handleVisibility('draft')}>
+                    Unpublish
+                  </EditorialButton>
+                </>
               )}
               {selected && (
                 <EditorialButton variant="ghost" size="sm" disabled={busy} onClick={() => setTrashOpen(true)} className="hover:!text-red-400">
@@ -444,6 +466,19 @@ export function CollectionsAdminView() {
         busy={busy}
         onCancel={() => setTrashOpen(false)}
         onConfirm={() => void handleTrash()}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits in the current collection shelf. Switching now will discard them."
+        confirmLabel="Discard changes"
+        variant="danger"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const fn = pendingAction;
+          setPendingAction(null);
+          fn?.();
+        }}
       />
     </div>
   );

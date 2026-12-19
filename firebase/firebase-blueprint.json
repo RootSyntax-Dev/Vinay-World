@@ -276,6 +276,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "entityType", "entityId", "storagePaths", "status", "createdAt", "updatedAt"]
+    },
+    "TimelineEntry": {
+      "title": "TimelineEntry",
+      "description": "Optional milestone entry displayed on /timeline once published.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "yearLabel": { "type": "string", "maxLength": 24 },
+        "period": { "type": "string", "maxLength": 40 },
+        "locationLabel": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "order": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "yearLabel", "period", "locationLabel", "title", "summary", "order", "visibility", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -334,6 +355,10 @@
     "/deletionQueue/{jobId}": {
       "schema": { "$ref": "#/entities/DeletionJob" },
       "description": "Owner-only Storage deletion retry queue."
+    },
+    "/timeline/{entryId}": {
+      "schema": { "$ref": "#/entities/TimelineEntry" },
+      "description": "Optional Footprints & Milestones vertical life timeline."
     }
   }
 }

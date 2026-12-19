@@ -23,6 +23,7 @@ import type {
   PublicProfileChapter,
   PublicSiteConfig,
   PublicSocialLink,
+  PublicTimelineEntry,
   PublicTravelBlock,
   PublicTravelChapter,
 } from '@/types/publicData';
@@ -431,6 +432,39 @@ export async function fetchPublicSocials(maxItems = 30): Promise<PublicSocialLin
       .sort((a, b) => a.order - b.order);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Queries optional published timeline milestones.
+ * Gracefully returns [] if the optional `timeline` rules are not deployed yet.
+ */
+export async function fetchPublicTimeline(maxItems = 50): Promise<PublicTimelineEntry[]> {
+  try {
+    const q = query(
+      collection(db, 'timeline'),
+      where('visibility', '==', 'published'),
+      where('status', '==', 'active'),
+      limit(maxItems)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          yearLabel: typeof data.yearLabel === 'string' ? data.yearLabel : '',
+          period: typeof data.period === 'string' ? data.period : '',
+          locationLabel: typeof data.locationLabel === 'string' ? data.locationLabel : '',
+          title: typeof data.title === 'string' ? data.title : 'Untitled milestone',
+          summary: typeof data.summary === 'string' ? data.summary : '',
+          order: typeof data.order === 'number' ? data.order : 0,
+          publishedAtIso: toIso(data.publishedAt ?? data.createdAt),
+        } satisfies PublicTimelineEntry;
+      })
+      .sort((a, b) => a.order - b.order);
+  } catch {
+    return [];
   }
 }
 

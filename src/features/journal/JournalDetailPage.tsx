@@ -9,6 +9,7 @@ import { useAsyncData } from '@/lib/useAsyncData';
 import { CinematicFrame, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
+import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 
 export function JournalDetailPage() {
@@ -51,13 +52,16 @@ export function JournalDetailPage() {
       <ReadingProgressBar />
 
       <header className="max-w-[780px] mx-auto px-6 pt-12 md:pt-16 pb-10 space-y-6">
-        <Link
-          to="/journal"
-          className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Back to Journal
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Link
+            to="/journal"
+            className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            Back to Journal
+          </Link>
+          <CopyLinkButton />
+        </div>
 
         <MetadataLine
           items={[

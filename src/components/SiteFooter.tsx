@@ -7,6 +7,7 @@ import { ThemeToggle } from './ThemeToggle';
 const ARCHIVE_LINKS = [
   { label: 'Home', to: '/' },
   { label: 'About', to: '/about' },
+  { label: 'Timeline', to: '/timeline' },
   { label: 'Travels', to: '/travels' },
   { label: 'Journal', to: '/journal' },
   { label: 'Culture', to: '/culture' },

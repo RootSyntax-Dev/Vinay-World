@@ -110,44 +110,49 @@ export function ToastBanner({
 }) {
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(onDismiss, 5500);
+    const timer = window.setTimeout(onDismiss, 4500);
     return () => window.clearTimeout(timer);
   }, [notice, onDismiss]);
 
   return (
-    <AnimatePresence>
-      {notice && (
-        <motion.div
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
-          className={`flex items-start justify-between gap-4 border px-4 py-3 text-sm ${
-            notice.kind === 'error'
-              ? 'border-red-500/40 bg-red-950/30 text-red-200'
-              : 'border-[var(--accent)]/40 bg-[var(--bg-subtle)] text-[var(--text)]'
-          }`}
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            {notice.kind === 'error' ? (
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent)]" aria-hidden="true" />
-            )}
-            <span className="leading-snug break-words">{notice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label="Dismiss message"
-            className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer shrink-0"
+    <div
+      className="fixed bottom-5 right-5 z-50 w-[min(92vw,380px)] pointer-events-none"
+      aria-live="polite"
+    >
+      <AnimatePresence>
+        {notice && (
+          <motion.div
+            role={notice.kind === 'error' ? 'alert' : 'status'}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+            className={`pointer-events-auto flex items-start justify-between gap-3 border px-4 py-3 text-sm shadow-xl backdrop-blur-md ${
+              notice.kind === 'error'
+                ? 'border-red-500/40 bg-red-950/85 text-red-100'
+                : 'border-black/15 dark:border-white/15 bg-[var(--bg-subtle)]/95 text-[var(--text)]'
+            }`}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            <div className="flex items-start gap-2.5 min-w-0">
+              {notice.kind === 'error' ? (
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent)]" aria-hidden="true" />
+              )}
+              <span className="leading-snug break-words">{notice.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="Dismiss notification"
+              className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer shrink-0 p-0.5 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 

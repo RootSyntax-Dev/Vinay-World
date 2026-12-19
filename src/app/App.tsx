@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { ThemeProvider } from './ThemeContext';
@@ -6,6 +6,7 @@ import { AuthProvider } from './AuthContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { CommandPalette } from '@/components/CommandPalette';
 import { RouteSeoManager } from '@/components/RouteSeoManager';
 import { EditorialLoadingState } from '@/components/EditorialStates';
 import { HomePage } from '@/features/home/HomePage';
@@ -40,6 +41,9 @@ const CollectionDetailPage = lazy(() =>
     default: m.CollectionDetailPage,
   }))
 );
+const TimelinePage = lazy(() =>
+  import('@/features/timeline/TimelinePage').then((m) => ({ default: m.TimelinePage }))
+);
 const SocialsPage = lazy(() =>
   import('@/features/socials/SocialsPage').then((m) => ({ default: m.SocialsPage }))
 );
@@ -61,6 +65,18 @@ function ScrollToTop() {
 function AppShell() {
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
@@ -70,12 +86,13 @@ function AppShell() {
       >
         Skip to main content
       </a>
-      <SiteHeader />
+      <SiteHeader onOpenSearch={() => setPaletteOpen(true)} />
       <main id="main-content" tabIndex={-1} className="flex-1 w-full outline-none">
         <Suspense fallback={<EditorialLoadingState label="Loading page" rows={2} />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/timeline" element={<TimelinePage />} />
             <Route path="/visuals" element={<VisualsPage />} />
             <Route path="/travels" element={<TravelsPage />} />
             <Route path="/travels/:slug" element={<TravelDetailPage />} />
@@ -91,6 +108,7 @@ function AppShell() {
         </Suspense>
       </main>
       {!isAdmin && <SiteFooter />}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

@@ -82,6 +82,7 @@ async function startServer() {
     const publicRoutes = [
       '/',
       '/about',
+      '/timeline',
       '/visuals',
       '/travels',
       '/culture',

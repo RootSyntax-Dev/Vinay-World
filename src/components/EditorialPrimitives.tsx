@@ -137,10 +137,10 @@ export function EditorialReveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.5, delay, ease: EDITORIAL_EASE }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.42, delay, ease: EDITORIAL_EASE }}
       className={className}
     >
       {children}

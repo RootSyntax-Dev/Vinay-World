@@ -354,6 +354,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTimelineEntry(data) {
+      return data.keys().hasAll(['ownerId', 'yearLabel', 'period', 'locationLabel', 'title', 'summary', 'order', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'yearLabel', 'period', 'locationLabel', 'title', 'summary', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.yearLabel is string && data.yearLabel.size() >= 1 && data.yearLabel.size() <= 24
+        && data.period is string && data.period.size() <= 40
+        && data.locationLabel is string && data.locationLabel.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() <= 2000
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Admin Records (Out-of-Band Provisioned ONLY)
     // ---------------------------------------------------------
@@ -622,6 +640,24 @@ service cloud.firestore {
         && isValidUpdateCommon(incoming(), existing())
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastError', 'storagePaths', 'updatedAt']);
       allow delete: if isOwner() && isValidId(jobId);
+    }
+
+    // ---------------------------------------------------------
+    // Footprints / Milestones Timeline (Optional Append-Only Collection)
+    // ---------------------------------------------------------
+    match /timeline/{entryId} {
+      allow get: if isValidId(entryId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(entryId)
+        && isValidTimelineEntry(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(entryId)
+        && isValidTimelineEntry(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['yearLabel', 'period', 'locationLabel', 'title', 'summary', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(entryId);
     }
   }
 }

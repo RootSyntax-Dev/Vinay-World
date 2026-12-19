@@ -37,6 +37,7 @@ import type {
   AdminSiteConfigPrivate,
   AdminSiteConfigPublic,
   AdminSocialRecord,
+  AdminTimelineRecord,
   AdminTrashedItem,
   AdminTravelBlockRecord,
   AdminTravelRecord,
@@ -1061,6 +1062,106 @@ export async function deleteCollectionItem(collectionId: string, itemId: string)
 }
 
 // ---------------------------------------------------------------------------
+// Footprints / Milestones Timeline (/timeline) — optional collection
+// ---------------------------------------------------------------------------
+function mapTimeline(id: string, d: DocumentData): AdminTimelineRecord {
+  return {
+    id,
+    ownerId: asString(d.ownerId),
+    yearLabel: asString(d.yearLabel),
+    period: asString(d.period),
+    locationLabel: asString(d.locationLabel),
+    title: asString(d.title),
+    summary: asString(d.summary),
+    order: asNumber(d.order, 0),
+    visibility: asVisibility(d.visibility),
+    status: asStatus(d.status),
+    trashedAtIso: toIso(d.trashedAt),
+    publishedAtIso: toIso(d.publishedAt),
+    createdAtIso: toIso(d.createdAt),
+    updatedAtIso: toIso(d.updatedAt),
+  };
+}
+
+export async function listTimelineEntries(): Promise<AdminTimelineRecord[]> {
+  const snap = await listAll('timeline');
+  return snap.docs.map((d) => mapTimeline(d.id, d.data())).sort((a, b) => a.order - b.order);
+}
+
+export async function createTimelineEntry(
+  ownerUid: string,
+  input: {
+    yearLabel: string;
+    period: string;
+    locationLabel: string;
+    title: string;
+    summary: string;
+    order: number;
+  }
+): Promise<string> {
+  const id = generateDocId('tml');
+  if (!input.yearLabel.trim()) throw new Error('Year label is required.');
+  if (!input.title.trim()) throw new Error('Title is required.');
+  if (!isSafeCoarseLocationLabel(input.locationLabel)) {
+    throw new Error('Use a coarse city or region name without GPS coordinates.');
+  }
+  try {
+    await setDoc(doc(db, 'timeline', id), {
+      ownerId: ownerUid,
+      yearLabel: input.yearLabel.trim().slice(0, 24),
+      period: input.period.trim().slice(0, 40),
+      locationLabel: input.locationLabel.trim().slice(0, 80),
+      title: input.title.trim().slice(0, 160),
+      summary: input.summary.trim().slice(0, 2000),
+      order: Math.max(0, Math.min(1000, Math.round(input.order))),
+      visibility: 'draft',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `timeline/${id}`);
+  }
+}
+
+export async function updateTimelineEntry(
+  id: string,
+  input: {
+    yearLabel: string;
+    period: string;
+    locationLabel: string;
+    title: string;
+    summary: string;
+    order: number;
+    visibility?: Visibility;
+    setPublishedAt?: boolean;
+  }
+): Promise<void> {
+  if (!input.yearLabel.trim()) throw new Error('Year label is required.');
+  if (!input.title.trim()) throw new Error('Title is required.');
+  if (!isSafeCoarseLocationLabel(input.locationLabel)) {
+    throw new Error('Use a coarse city or region name without GPS coordinates.');
+  }
+  const patch: Record<string, unknown> = {
+    yearLabel: input.yearLabel.trim().slice(0, 24),
+    period: input.period.trim().slice(0, 40),
+    locationLabel: input.locationLabel.trim().slice(0, 80),
+    title: input.title.trim().slice(0, 160),
+    summary: input.summary.trim().slice(0, 2000),
+    order: Math.max(0, Math.min(1000, Math.round(input.order))),
+    updatedAt: serverTimestamp(),
+  };
+  if (input.visibility) patch.visibility = input.visibility;
+  if (input.setPublishedAt) patch.publishedAt = serverTimestamp();
+  try {
+    await updateDoc(doc(db, 'timeline', id), patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `timeline/${id}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Socials Directory (/socials)
 // ---------------------------------------------------------------------------
 function mapSocial(id: string, d: DocumentData): AdminSocialRecord {
@@ -1551,10 +1652,11 @@ const ROUTE_FOR_COL: Record<SoftDeletableCollection, string> = {
   culture: '/admin/culture',
   journal: '/admin/journal',
   collections: '/admin/collections',
+  timeline: '/admin/timeline',
 };
 
 export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
-  const [profile, posts, media, travels, culture, journal, collections, socials] =
+  const [profile, posts, media, travels, culture, journal, collections, socials, timeline] =
     await Promise.all([
       listProfileChapters(),
       listPosts(),
@@ -1564,6 +1666,7 @@ export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnaps
       listJournalEntries(),
       listCollections(),
       listSocials(),
+      listTimelineEntries().catch(() => []),
     ]);
 
   const groups: Array<{ col: SoftDeletableCollection; items: Array<{ id: string; title: string; visibility: Visibility; status: RecordStatus; updatedAtIso?: string }> }> = [
@@ -1574,6 +1677,7 @@ export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnaps
     { col: 'culture', items: culture },
     { col: 'journal', items: journal },
     { col: 'collections', items: collections },
+    { col: 'timeline', items: timeline },
   ];
 
   let draftCount = 0;
@@ -1631,7 +1735,7 @@ export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnaps
 }
 
 export async function fetchAllTrashedItems(): Promise<AdminTrashedItem[]> {
-  const [profile, posts, media, travels, culture, journal, collections] = await Promise.all([
+  const [profile, posts, media, travels, culture, journal, collections, timeline] = await Promise.all([
     listProfileChapters(),
     listPosts(),
     listMediaAssets(),
@@ -1639,6 +1743,7 @@ export async function fetchAllTrashedItems(): Promise<AdminTrashedItem[]> {
     listCultureItems(),
     listJournalEntries(),
     listCollections(),
+    listTimelineEntries().catch(() => []),
   ]);
 
   const out: AdminTrashedItem[] = [];
@@ -1677,6 +1782,7 @@ export async function fetchAllTrashedItems(): Promise<AdminTrashedItem[]> {
   push('culture', culture);
   push('journal', journal);
   push('collections', collections);
+  push('timeline', timeline);
 
   return out.sort((a, b) => {
     const ta = a.trashedAtIso ? Date.parse(a.trashedAtIso) : 0;

@@ -142,6 +142,17 @@ export interface PublicSocialLink {
   note?: string | null;
 }
 
+export interface PublicTimelineEntry {
+  id: string;
+  yearLabel: string;
+  period: string;
+  locationLabel: string;
+  title: string;
+  summary: string;
+  order: number;
+  publishedAtIso?: string;
+}
+
 export interface HomePagePayload {
   siteConfig: PublicSiteConfig | null;
   featuredPosts: PublicPost[];

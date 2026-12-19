@@ -13,6 +13,7 @@ import { JournalAdminView } from './views/JournalAdminView';
 import { TravelsAdminView } from './views/TravelsAdminView';
 import { CultureAdminView } from './views/CultureAdminView';
 import { CollectionsAdminView } from './views/CollectionsAdminView';
+import { TimelineAdminView } from './views/TimelineAdminView';
 import { SocialsAdminView } from './views/SocialsAdminView';
 import { MediaLibraryView } from './views/MediaLibraryView';
 import { PrivacyView } from './views/PrivacyView';
@@ -54,6 +55,7 @@ export function AdminAuthGate() {
           <Route path="travels" element={<TravelsAdminView />} />
           <Route path="culture" element={<CultureAdminView />} />
           <Route path="collections" element={<CollectionsAdminView />} />
+          <Route path="timeline" element={<TimelineAdminView />} />
           <Route path="media" element={<MediaLibraryView />} />
           <Route path="socials" element={<SocialsAdminView />} />
           <Route path="privacy" element={<PrivacyView />} />

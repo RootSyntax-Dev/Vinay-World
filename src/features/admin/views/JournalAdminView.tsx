@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createJournalEntry,
@@ -27,6 +27,7 @@ import {
   UnsavedIndicator,
   VisibilityLabel,
 } from '../components/AdminPrimitives';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import type { AdminJournalRecord, AdminMediaRecord, Visibility } from '@/types/admin';
 
 interface JournalForm {
@@ -66,6 +67,7 @@ export function JournalAdminView() {
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const load = async (keepId?: string | null) => {
@@ -115,6 +117,15 @@ export function JournalAdminView() {
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  useUnsavedChangesGuard(dirty);
+
+  const requestSwitch = (action: () => void) => {
+    if (dirty) {
+      setPendingAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const filtered = useMemo(
     () =>
@@ -193,7 +204,7 @@ export function JournalAdminView() {
         title="Essays, Moments & Dispatches"
         description="Write in Markdown with live reading preview. All new entries start private as Draft."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Entry</span>
           </EditorialButton>
@@ -236,7 +247,7 @@ export function JournalAdminView() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => selectItem(item)}
+                    onClick={() => requestSwitch(() => selectItem(item))}
                     className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
                       selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                     }`}
@@ -279,14 +290,25 @@ export function JournalAdminView() {
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
-                <EditorialButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void handleVisibility('draft')}
-                >
-                  Unpublish
-                </EditorialButton>
+                <>
+                  <a
+                    href={`/journal/${encodeURIComponent(selected.slug)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                  >
+                    <span>View Live</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleVisibility('draft')}
+                  >
+                    Unpublish
+                  </EditorialButton>
+                </>
               )}
               {selected && selected.visibility !== 'private' && (
                 <EditorialButton
@@ -461,6 +483,20 @@ export function JournalAdminView() {
         busy={busy}
         onCancel={() => setTrashOpen(false)}
         onConfirm={() => void handleTrash()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits in the current journal entry. Switching now will discard them."
+        confirmLabel="Discard changes"
+        variant="danger"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const fn = pendingAction;
+          setPendingAction(null);
+          fn?.();
+        }}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { EditorialErrorState, EditorialLoadingState } from '@/components/Editori
 import {
   EditorialEmptyState,
   PublicPageIntro,
+  ReadingProgressBar,
   SocialPlatformIcon,
 } from '@/components/PublicPagePrimitives';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
@@ -33,6 +34,7 @@ export function AboutPage() {
 
   return (
     <div className="w-full">
+      <ReadingProgressBar />
       <PublicPageIntro
         eyebrow="About"
         title="Personal identity & chapters"
