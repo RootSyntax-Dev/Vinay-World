@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Cross-service check against the NAMED Firestore database ID
+    function isOwner() {
+      return isVerifiedUser()
+        && firestore.exists(/databases/ai-studio-vinayworld-f56e4231-de67-49f9-8016-754859bfe0e3/documents/admins/$(request.auth.uid));
+    }
+
+    function isAllowedImage() {
+      return request.resource.contentType.matches('^image/(jpeg|png|webp|avif)$')
+        && request.resource.size <= 15 * 1024 * 1024;
+    }
+
+    function isAllowedVideo() {
+      return request.resource.contentType.matches('^video/(mp4|webm)$')
+        && request.resource.size <= 100 * 1024 * 1024;
+    }
+
+    function isAllowedMedia() {
+      return isAllowedImage() || isAllowedVideo();
+    }
+
+    // Reject uploads carrying client-injected download tokens on private paths
+    function hasNoDownloadToken() {
+      return !('metadata' in request.resource)
+        || request.resource.metadata == null
+        || !('firebaseStorageDownloadTokens' in request.resource.metadata);
+    }
+
+    // PRIVATE OWNER VAULT: Authenticated owner-only getBlob() access; ZERO public reads
+    match /private/{ownerUid}/{allPaths=**} {
+      allow read: if isOwner() && request.auth.uid == ownerUid;
+      allow create, update: if isOwner()
+        && request.auth.uid == ownerUid
+        && isAllowedMedia()
+        && hasNoDownloadToken();
+      allow delete: if isOwner() && request.auth.uid == ownerUid;
+    }
+
+    // PUBLIC RELEASE AREA: Promoted sanitized copies ONLY (read-only public, owner write/delete)
+    match /public/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isOwner()
+        && isAllowedMedia()
+        && (
+          !request.resource.contentType.matches('^image/.*')
+          || (request.resource.metadata != null && request.resource.metadata.exifGpsVerified == 'true')
+        );
+      allow delete: if isOwner();
+    }
+  }
+}

@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Trusted out-of-band provisioned owner record. All client writes are denied.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["owner"] },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "bootstrappedVia": { "type": "string", "enum": ["console", "trusted_admin_script"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "email", "displayName", "bootstrappedVia", "createdAt"]
+    },
+    "SiteConfigPublic": {
+      "title": "SiteConfigPublic",
+      "description": "Publicly readable editorial configuration and manual Currently snapshot with independent location visibility.",
+      "type": "object",
+      "properties": {
+        "siteTitle": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 280 },
+        "defaultTheme": { "type": "string", "enum": ["dark", "light"] },
+        "currently": { "type": "object" },
+        "featuredRefs": { "type": "array" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteTitle", "tagline", "defaultTheme", "currently", "featuredRefs", "ownerId", "updatedAt"]
+    },
+    "SiteConfigPrivate": {
+      "title": "SiteConfigPrivate",
+      "description": "Owner-only privacy defaults, backup timestamps, and integration flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stripExifGpsDefault": { "type": "boolean" },
+        "requireServerExifVerify": { "type": "boolean" },
+        "integrationFlags": { "type": "object" },
+        "lastExportAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "stripExifGpsDefault", "requireServerExifVerify", "updatedAt"]
+    },
+    "SocialLink": {
+      "title": "SocialLink",
+      "description": "Extensible social directory entry supporting Instagram, YouTube, Spotify, Facebook, X, TikTok, and future platforms.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platformKey": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "handle": { "type": "string", "maxLength": 120 },
+        "profileUrl": { "type": "string", "maxLength": 2048, "pattern": "^https://[^\\s]+$" },
+        "category": { "type": "string", "maxLength": 60 },
+        "order": { "type": "number" },
+        "isVisible": { "type": "boolean" },
+        "integrationMode": { "type": "string", "enum": ["link_only", "official_embed", "verified_api"] },
+        "embedId": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 280 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "platformKey", "displayName", "handle", "profileUrl", "category", "order", "isVisible", "integrationMode", "createdAt", "updatedAt"]
+    },
+    "ProfileChapter": {
+      "title": "ProfileChapter",
+      "description": "Personal identity chapter displayed on /about once published.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 20000 },
+        "order": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "title", "body", "order", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "PostEntry": {
+      "title": "PostEntry",
+      "description": "Short personal post or featured memory card.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "bodyMarkdown": { "type": "string", "maxLength": 30000 },
+        "coverMediaId": { "type": "string", "maxLength": 128 },
+        "coverPublicUrl": { "type": "string", "maxLength": 2048 },
+        "tags": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "title", "summary", "bodyMarkdown", "tags", "featured", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Photo/video record. Private assets must NEVER store publicUrl; published images require exifGpsVerified=true.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "series": { "type": "string", "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 600 },
+        "altText": { "type": "string", "maxLength": 400 },
+        "storageBucketArea": { "type": "string", "enum": ["private", "public"] },
+        "storagePath": { "type": "string", "maxLength": 512 },
+        "publicUrl": { "type": "string", "maxLength": 2048 },
+        "thumbnailPath": { "type": "string", "maxLength": 512 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "byteSize": { "type": "number" },
+        "checksumSha256": { "type": "string", "maxLength": 64 },
+        "exifGpsStripped": { "type": "boolean" },
+        "exifGpsVerified": { "type": "boolean" },
+        "exifSafe": { "type": "object" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "mediaType", "series", "caption", "altText", "storageBucketArea", "storagePath", "publicUrl", "mimeType", "byteSize", "exifGpsStripped", "exifGpsVerified", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "TravelChapter": {
+      "title": "TravelChapter",
+      "description": "Long-form travel experience using coarse regional labels only (never precise GPS).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "regionLabel": { "type": "string", "maxLength": 100 },
+        "countryLabel": { "type": "string", "maxLength": 80 },
+        "year": { "type": "string", "maxLength": 10 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "coverMediaId": { "type": "string", "maxLength": 128 },
+        "coverPublicUrl": { "type": "string", "maxLength": 2048 },
+        "featured": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "title", "regionLabel", "countryLabel", "year", "summary", "featured", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "TravelBlock": {
+      "title": "TravelBlock",
+      "description": "Ordered narrative or media block under a travel chapter.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "number" },
+        "type": { "type": "string", "enum": ["prose", "image", "gallery", "quote", "note"] },
+        "content": { "type": "string", "maxLength": 15000 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "mediaIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "order", "type", "content", "mediaIds", "createdAt", "updatedAt"]
+    },
+    "CultureItem": {
+      "title": "CultureItem",
+      "description": "Music, playlist, film, series, book, or game log entry with optional official embed ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["music", "playlist", "film", "series", "book", "game"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "creator": { "type": "string", "maxLength": 120 },
+        "year": { "type": "string", "maxLength": 10 },
+        "reflection": { "type": "string", "maxLength": 4000 },
+        "externalUrl": { "type": "string", "maxLength": 2048 },
+        "embedProvider": { "type": "string", "enum": ["youtube", "spotify", "none"] },
+        "embedId": { "type": "string", "maxLength": 200 },
+        "inRotation": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "title", "creator", "year", "reflection", "embedProvider", "inRotation", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Personal essay, daily moment, or photo dispatch.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["moment", "essay", "dispatch"] },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "bodyMarkdown": { "type": "string", "maxLength": 50000 },
+        "coverMediaId": { "type": "string", "maxLength": 128 },
+        "coverPublicUrl": { "type": "string", "maxLength": 2048 },
+        "tags": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "title", "category", "excerpt", "bodyMarkdown", "tags", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "CollectionShelf": {
+      "title": "CollectionShelf",
+      "description": "Curated digital archive shelf.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "coverMediaId": { "type": "string", "maxLength": 128 },
+        "coverPublicUrl": { "type": "string", "maxLength": 2048 },
+        "order": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
+        "status": { "type": "string", "enum": ["active", "trashed"] },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "title", "description", "order", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "CollectionItem": {
+      "title": "CollectionItem",
+      "description": "Individual archived object inside a collection shelf.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "externalUrl": { "type": "string", "maxLength": 2048 },
+        "mediaId": { "type": "string", "maxLength": 128 },
+        "publicUrl": { "type": "string", "maxLength": 2048 },
+        "year": { "type": "string", "maxLength": 10 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "note", "order", "createdAt", "updatedAt"]
+    },
+    "DeletionJob": {
+      "title": "DeletionJob",
+      "description": "Owner-only retry tracker ensuring Storage objects are cleaned up after permanent deletion.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storagePaths": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "entityType", "entityId", "storagePaths", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Trusted out-of-band owner authorization records. Never writable by clients."
+    },
+    "/siteConfig/public": {
+      "schema": { "$ref": "#/entities/SiteConfigPublic" },
+      "description": "Public editorial settings and manual Currently strip."
+    },
+    "/siteConfig/private": {
+      "schema": { "$ref": "#/entities/SiteConfigPrivate" },
+      "description": "Owner-only privacy and integration preferences."
+    },
+    "/socials/{socialId}": {
+      "schema": { "$ref": "#/entities/SocialLink" },
+      "description": "Extensible social links directory."
+    },
+    "/profile/{chapterId}": {
+      "schema": { "$ref": "#/entities/ProfileChapter" },
+      "description": "Personal identity narrative chapters."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/PostEntry" },
+      "description": "Short personal posts and featured memories."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Photo and video metadata records linked to Storage."
+    },
+    "/travels/{travelId}": {
+      "schema": { "$ref": "#/entities/TravelChapter" },
+      "description": "Travel memories using coarse regional labels."
+    },
+    "/travels/{travelId}/blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/TravelBlock" },
+      "description": "Ordered narrative/media blocks under a travel chapter."
+    },
+    "/culture/{itemId}": {
+      "schema": { "$ref": "#/entities/CultureItem" },
+      "description": "Music, film, series, book, and entertainment archive."
+    },
+    "/journal/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Essays, moments, and daily life dispatches."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/CollectionShelf" },
+      "description": "Curated digital archive shelves."
+    },
+    "/collections/{collectionId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/CollectionItem" },
+      "description": "Individual items belonging to a collection shelf."
+    },
+    "/deletionQueue/{jobId}": {
+      "schema": { "$ref": "#/entities/DeletionJob" },
+      "description": "Owner-only Storage deletion retry queue."
+    }
+  }
+}

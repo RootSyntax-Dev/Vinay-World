@@ -1,0 +1,625 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Trusted RBAC lookup against out-of-band provisioned admins/{uid}
+    function isOwner() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isHttpsUrl(url) {
+      return url is string && url.size() <= 2048 && url.matches('^https://[^\\s]+$');
+    }
+
+    function isOptionalHttpsUrlOrNull(data, key) {
+      return !(key in data) || data[key] == null || isHttpsUrl(data[key]);
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, key) {
+      return !(key in data) || data[key] == null || data[key] is timestamp;
+    }
+
+    function isSlug(s) {
+      return s is string && s.size() >= 1 && s.size() <= 120 && s.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function isValidVisibility(v) {
+      return v in ['draft', 'private', 'published'];
+    }
+
+    function isValidStatus(s) {
+      return s in ['active', 'trashed'];
+    }
+
+    function isPubliclyActive(data) {
+      return data.visibility == 'published' && data.status == 'active';
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 12
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+
+    function isValidMediaIds(ids) {
+      return ids is list
+        && ids.size() <= 20
+        && (ids.size() == 0 || isValidId(ids[0]));
+    }
+
+    function isValidCreateCommon(data) {
+      return data.ownerId == request.auth.uid
+        && data.visibility == 'draft'
+        && data.status == 'active'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUpdateCommon(data, prev) {
+      return data.ownerId == prev.ownerId
+        && data.createdAt == prev.createdAt
+        && data.updatedAt == request.time;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidSiteConfigPublic(data) {
+      return data.keys().hasAll(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'ownerId', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 280
+        && data.defaultTheme in ['dark', 'light']
+        && data.featuredRefs is list && data.featuredRefs.size() <= 8
+        && (data.featuredRefs.size() == 0 || (data.featuredRefs[0] is string && data.featuredRefs[0].size() <= 200))
+        && data.currently is map
+        && data.currently.keys().hasAll(['listening', 'watching', 'reading', 'mood', 'location'])
+        && data.currently.keys().hasOnly(['listening', 'watching', 'reading', 'mood', 'location', 'updatedAt'])
+        && data.currently.listening is string && data.currently.listening.size() <= 160
+        && data.currently.watching is string && data.currently.watching.size() <= 160
+        && data.currently.reading is string && data.currently.reading.size() <= 160
+        && data.currently.mood is string && data.currently.mood.size() <= 100
+        && data.currently.location is map
+        && data.currently.location.keys().hasAll(['visible', 'precision', 'label'])
+        && data.currently.location.keys().hasOnly(['visible', 'precision', 'label'])
+        && data.currently.location.visible is bool
+        && data.currently.location.precision in ['hidden', 'country', 'region', 'city', 'custom']
+        && data.currently.location.label is string && data.currently.location.label.size() <= 80
+        && (data.currently.location.visible == false || data.currently.location.precision != 'hidden')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfigPrivate(data) {
+      return data.keys().hasAll(['ownerId', 'stripExifGpsDefault', 'requireServerExifVerify', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'stripExifGpsDefault', 'requireServerExifVerify', 'integrationFlags', 'lastExportAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.stripExifGpsDefault is bool
+        && data.requireServerExifVerify is bool
+        && (!('integrationFlags' in data) || data.integrationFlags is map)
+        && isOptionalTimestamp(data, 'lastExportAt')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocialLink(data) {
+      return data.keys().hasAll(['ownerId', 'platformKey', 'displayName', 'handle', 'profileUrl', 'category', 'order', 'isVisible', 'integrationMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'platformKey', 'displayName', 'handle', 'profileUrl', 'category', 'order', 'isVisible', 'integrationMode', 'embedId', 'note', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.platformKey is string && data.platformKey.size() >= 1 && data.platformKey.size() <= 40 && data.platformKey.matches('^[a-z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.handle is string && data.handle.size() <= 120
+        && isHttpsUrl(data.profileUrl)
+        && data.category is string && data.category.size() <= 60
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.isVisible is bool
+        && data.integrationMode in ['link_only', 'official_embed', 'verified_api']
+        && isOptionalString(data, 'embedId', 200)
+        && isOptionalString(data, 'note', 280)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfileChapter(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'title', 'body', 'order', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'body', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.body is string && data.body.size() <= 20000
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostEntry(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'title', 'summary', 'bodyMarkdown', 'tags', 'featured', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'summary', 'bodyMarkdown', 'coverMediaId', 'coverPublicUrl', 'tags', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.summary is string && data.summary.size() <= 600
+        && data.bodyMarkdown is string && data.bodyMarkdown.size() <= 30000
+        && isOptionalString(data, 'coverMediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'coverPublicUrl')
+        && isValidTags(data.tags)
+        && data.featured is bool
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'mediaType', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'mimeType', 'byteSize', 'exifGpsStripped', 'exifGpsVerified', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'mediaType', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'thumbnailPath', 'mimeType', 'byteSize', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.mediaType in ['image', 'video']
+        && data.series is string && data.series.size() <= 100
+        && data.caption is string && data.caption.size() <= 600
+        && data.altText is string && data.altText.size() <= 400
+        && data.storageBucketArea in ['private', 'public']
+        && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 512
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm']
+        && data.byteSize is number && data.byteSize >= 0 && data.byteSize <= 104857600
+        && isOptionalString(data, 'thumbnailPath', 512)
+        && isOptionalString(data, 'checksumSha256', 64)
+        && data.exifGpsStripped is bool
+        && data.exifGpsVerified is bool
+        && (!('exifSafe' in data) || data.exifSafe is map)
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        // Enforce mediaType matches actual mimeType so images cannot bypass GPS verification
+        && (
+          (data.mediaType == 'image' && data.mimeType.matches('^image/(jpeg|png|webp|avif)$'))
+          || (data.mediaType == 'video' && data.mimeType.matches('^video/(mp4|webm)$'))
+        )
+        // Critical privacy invariant: private/draft/trashed media NEVER stores a publicUrl
+        && (
+          (data.visibility == 'published' && data.status == 'active')
+            ? (data.storageBucketArea == 'public'
+                && data.storagePath.matches('^public/.*')
+                && isHttpsUrl(data.publicUrl)
+                && (data.mediaType != 'image' || data.exifGpsVerified == true))
+            : (data.storageBucketArea == 'private'
+                && data.storagePath.matches('^private/' + request.auth.uid + '/.*')
+                && data.publicUrl == null)
+        );
+    }
+
+    function isValidTravelChapter(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'featured', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.regionLabel is string && data.regionLabel.size() <= 100
+        && data.countryLabel is string && data.countryLabel.size() <= 80
+        && data.year is string && data.year.size() <= 10
+        && data.summary is string && data.summary.size() <= 800
+        && isOptionalString(data, 'coverMediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'coverPublicUrl')
+        && data.featured is bool
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTravelBlock(data) {
+      return data.keys().hasAll(['ownerId', 'order', 'type', 'content', 'mediaIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'order', 'type', 'content', 'caption', 'mediaIds', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.type in ['prose', 'image', 'gallery', 'quote', 'note']
+        && data.content is string && data.content.size() <= 15000
+        && isOptionalString(data, 'caption', 400)
+        && isValidMediaIds(data.mediaIds)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCultureItem(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'title', 'creator', 'year', 'reflection', 'embedProvider', 'inRotation', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'title', 'creator', 'year', 'reflection', 'externalUrl', 'embedProvider', 'embedId', 'inRotation', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.type in ['music', 'playlist', 'film', 'series', 'book', 'game']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.creator is string && data.creator.size() <= 120
+        && data.year is string && data.year.size() <= 10
+        && data.reflection is string && data.reflection.size() <= 4000
+        && isOptionalHttpsUrlOrNull(data, 'externalUrl')
+        && data.embedProvider in ['youtube', 'spotify', 'none']
+        && isOptionalString(data, 'embedId', 200)
+        && data.inRotation is bool
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalEntry(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'title', 'category', 'excerpt', 'bodyMarkdown', 'tags', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'category', 'excerpt', 'bodyMarkdown', 'coverMediaId', 'coverPublicUrl', 'tags', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.category in ['moment', 'essay', 'dispatch']
+        && data.excerpt is string && data.excerpt.size() <= 600
+        && data.bodyMarkdown is string && data.bodyMarkdown.size() <= 50000
+        && isOptionalString(data, 'coverMediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'coverPublicUrl')
+        && isValidTags(data.tags)
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollectionShelf(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'title', 'description', 'order', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'description', 'coverMediaId', 'coverPublicUrl', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 800
+        && isOptionalString(data, 'coverMediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'coverPublicUrl')
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && isValidVisibility(data.visibility)
+        && isValidStatus(data.status)
+        && isOptionalTimestamp(data, 'trashedAt')
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollectionItem(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'note', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'note', 'externalUrl', 'mediaId', 'publicUrl', 'year', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.note is string && data.note.size() <= 2000
+        && isOptionalHttpsUrlOrNull(data, 'externalUrl')
+        && isOptionalString(data, 'mediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'publicUrl')
+        && isOptionalString(data, 'year', 10)
+        && data.order is number && data.order >= 0 && data.order <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeletionJob(data) {
+      return data.keys().hasAll(['ownerId', 'entityType', 'entityId', 'storagePaths', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'entityType', 'entityId', 'storagePaths', 'status', 'lastError', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.entityType is string && data.entityType.size() <= 40
+        && isValidId(data.entityId)
+        && data.storagePaths is list && data.storagePaths.size() <= 20
+        && (data.storagePaths.size() == 0 || (data.storagePaths[0] is string && data.storagePaths[0].size() <= 512))
+        && data.status in ['pending', 'completed', 'failed']
+        && isOptionalString(data, 'lastError', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Admin Records (Out-of-Band Provisioned ONLY)
+    // ---------------------------------------------------------
+    match /admins/{uid} {
+      // Only a verified owner may read their own admin record; never list or mutate from client.
+      allow get: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/admins/$(uid));
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Site Configuration (Public vs Private Split)
+    // ---------------------------------------------------------
+    match /siteConfig/public {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner()
+        && isValidSiteConfigPublic(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidSiteConfigPublic(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /siteConfig/private {
+      allow get: if isOwner();
+      allow list: if false;
+      allow create: if isOwner()
+        && isValidSiteConfigPrivate(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidSiteConfigPrivate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stripExifGpsDefault', 'requireServerExifVerify', 'integrationFlags', 'lastExportAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Socials Directory (Extensible Data Model)
+    // ---------------------------------------------------------
+    match /socials/{socialId} {
+      allow get: if isValidId(socialId) && (existing().isVisible == true || isOwner());
+      allow list: if resource.data.isVisible == true || isOwner();
+      allow create: if isOwner()
+        && isValidId(socialId)
+        && isValidSocialLink(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().isVisible == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(socialId)
+        && isValidSocialLink(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['platformKey', 'displayName', 'handle', 'profileUrl', 'category', 'order', 'isVisible', 'integrationMode', 'embedId', 'note', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(socialId);
+    }
+
+    // ---------------------------------------------------------
+    // Profile Chapters
+    // ---------------------------------------------------------
+    match /profile/{chapterId} {
+      allow get: if isValidId(chapterId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(chapterId)
+        && isValidProfileChapter(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(chapterId)
+        && isValidProfileChapter(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'body', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(chapterId);
+    }
+
+    // ---------------------------------------------------------
+    // Posts & Featured Memories
+    // ---------------------------------------------------------
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(postId)
+        && isValidPostEntry(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(postId)
+        && isValidPostEntry(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'summary', 'bodyMarkdown', 'coverMediaId', 'coverPublicUrl', 'tags', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(postId);
+    }
+
+    // ---------------------------------------------------------
+    // Media Assets (Private Zero-Token & Verified GPS Gate)
+    // ---------------------------------------------------------
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && isValidCreateCommon(incoming())
+        && incoming().storageBucketArea == 'private'
+        && incoming().publicUrl == null;
+      allow update: if isOwner()
+        && isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'thumbnailPath', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(mediaId);
+    }
+
+    // ---------------------------------------------------------
+    // Travel Chapters & Ordered Blocks (Master Gate)
+    // ---------------------------------------------------------
+    match /travels/{travelId} {
+      allow get: if isValidId(travelId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(travelId)
+        && isValidTravelChapter(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(travelId)
+        && isValidTravelChapter(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(travelId);
+
+      match /blocks/{blockId} {
+        allow get: if isValidId(travelId) && isValidId(blockId) && (
+          isOwner() || (
+            exists(/databases/$(database)/documents/travels/$(travelId))
+            && isPubliclyActive(get(/databases/$(database)/documents/travels/$(travelId)).data)
+          )
+        );
+        allow list: if isValidId(travelId) && (
+          isOwner() || (
+            exists(/databases/$(database)/documents/travels/$(travelId))
+            && isPubliclyActive(get(/databases/$(database)/documents/travels/$(travelId)).data)
+          )
+        );
+        allow create: if isOwner()
+          && isValidId(travelId) && isValidId(blockId)
+          && isValidTravelBlock(incoming())
+          && exists(/databases/$(database)/documents/travels/$(travelId))
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner()
+          && isValidId(travelId) && isValidId(blockId)
+          && isValidTravelBlock(incoming())
+          && isValidUpdateCommon(incoming(), existing())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['order', 'type', 'content', 'caption', 'mediaIds', 'updatedAt']);
+        allow delete: if isOwner() && isValidId(travelId) && isValidId(blockId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Culture & Entertainment Log
+    // ---------------------------------------------------------
+    match /culture/{itemId} {
+      allow get: if isValidId(itemId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(itemId)
+        && isValidCultureItem(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(itemId)
+        && isValidCultureItem(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'title', 'creator', 'year', 'reflection', 'externalUrl', 'embedProvider', 'embedId', 'inRotation', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(itemId);
+    }
+
+    // ---------------------------------------------------------
+    // Journal & Dispatches
+    // ---------------------------------------------------------
+    match /journal/{entryId} {
+      allow get: if isValidId(entryId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(entryId)
+        && isValidJournalEntry(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(entryId)
+        && isValidJournalEntry(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'category', 'excerpt', 'bodyMarkdown', 'coverMediaId', 'coverPublicUrl', 'tags', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(entryId);
+    }
+
+    // ---------------------------------------------------------
+    // Collections & Archived Items (Master Gate)
+    // ---------------------------------------------------------
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId) && (isPubliclyActive(existing()) || isOwner());
+      allow list: if isPubliclyActive(resource.data) || isOwner();
+      allow create: if isOwner()
+        && isValidId(collectionId)
+        && isValidCollectionShelf(incoming())
+        && isValidCreateCommon(incoming());
+      allow update: if isOwner()
+        && isValidId(collectionId)
+        && isValidCollectionShelf(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'description', 'coverMediaId', 'coverPublicUrl', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(collectionId);
+
+      match /items/{itemId} {
+        allow get: if isValidId(collectionId) && isValidId(itemId) && (
+          isOwner() || (
+            exists(/databases/$(database)/documents/collections/$(collectionId))
+            && isPubliclyActive(get(/databases/$(database)/documents/collections/$(collectionId)).data)
+          )
+        );
+        allow list: if isValidId(collectionId) && (
+          isOwner() || (
+            exists(/databases/$(database)/documents/collections/$(collectionId))
+            && isPubliclyActive(get(/databases/$(database)/documents/collections/$(collectionId)).data)
+          )
+        );
+        allow create: if isOwner()
+          && isValidId(collectionId) && isValidId(itemId)
+          && isValidCollectionItem(incoming())
+          && exists(/databases/$(database)/documents/collections/$(collectionId))
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner()
+          && isValidId(collectionId) && isValidId(itemId)
+          && isValidCollectionItem(incoming())
+          && isValidUpdateCommon(incoming(), existing())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note', 'externalUrl', 'mediaId', 'publicUrl', 'year', 'order', 'updatedAt']);
+        allow delete: if isOwner() && isValidId(collectionId) && isValidId(itemId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Deletion Cleanup Queue (Owner Only)
+    // ---------------------------------------------------------
+    match /deletionQueue/{jobId} {
+      allow get: if isOwner() && isValidId(jobId);
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidId(jobId)
+        && isValidDeletionJob(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(jobId)
+        && isValidDeletionJob(incoming())
+        && isValidUpdateCommon(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastError', 'storagePaths', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(jobId);
+    }
+  }
+}
