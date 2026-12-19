@@ -42,7 +42,64 @@ async function startServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
     next();
+  });
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl =
+      process.env.APP_URL?.replace(/\/+$/, '') ||
+      `${req.protocol}://${req.get('host')}`;
+    res
+      .type('text/plain')
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /admin',
+          'Disallow: /api/',
+          `Sitemap: ${baseUrl}/sitemap.xml`,
+          '',
+        ].join('\n')
+      );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const rawBase =
+      process.env.APP_URL?.replace(/\/+$/, '') ||
+      `${req.protocol}://${req.get('host')}`;
+    const escapeXml = (s) =>
+      String(s).replace(/[<>&'"]/g, (ch) => {
+        switch (ch) {
+          case '<': return '&lt;';
+          case '>': return '&gt;';
+          case '&': return '&amp;';
+          case "'": return '&apos;';
+          case '"': return '&quot;';
+          default: return ch;
+        }
+      });
+    const publicRoutes = [
+      '/',
+      '/about',
+      '/visuals',
+      '/travels',
+      '/culture',
+      '/journal',
+      '/collections',
+      '/socials',
+    ];
+    const urls = publicRoutes
+      .map(
+        (route) =>
+          `  <url>\n    <loc>${escapeXml(`${rawBase}${route}`)}</loc>\n    <changefreq>weekly</changefreq>\n  </url>`
+      )
+      .join('\n');
+    res
+      .type('application/xml')
+      .send(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
+      );
   });
 
   app.get('/api/health', (_req, res) => {

@@ -105,6 +105,7 @@ export function HomePage() {
             alt={`${siteTitle} hero plate`}
             loading="eager"
             decoding="sync"
+            fetchPriority="high"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center opacity-70"
           />
