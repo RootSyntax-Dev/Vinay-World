@@ -1,16 +1,31 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, LogOut } from 'lucide-react';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
-import { FIREBASE_META } from '@/lib/firebase';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialLoadingState } from '@/components/EditorialStates';
+import { AdminLayout } from './components/AdminLayout';
+import { AdminOverview } from './views/AdminOverview';
+import { SiteConfigView } from './views/SiteConfigView';
+import { PostsAdminView } from './views/PostsAdminView';
+import { AboutAdminView } from './views/AboutAdminView';
+import { JournalAdminView } from './views/JournalAdminView';
+import { TravelsAdminView } from './views/TravelsAdminView';
+import { CultureAdminView } from './views/CultureAdminView';
+import { CollectionsAdminView } from './views/CollectionsAdminView';
+import { SocialsAdminView } from './views/SocialsAdminView';
+import { MediaLibraryView } from './views/MediaLibraryView';
+import { PrivacyView } from './views/PrivacyView';
+import { TrashView } from './views/TrashView';
+import { ExportBackupView } from './views/ExportBackupView';
 
 /**
- * Phase 2 Auth Gate ONLY — protects /admin without building the Admin CMS (deferred to Phase 4).
+ * Owner-only authentication gate protecting the entire /admin studio.
+ * Security is enforced server-side by Firestore Rules and Storage Rules (admins/{uid}),
+ * never solely by this client route guard.
  */
 export function AdminAuthGate() {
-  const { user, status, error, signInWithGoogle, signOutOwner, clearError } = useAuth();
+  const { user, status, error, signInWithGoogle, clearError } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
 
   const handleSignIn = async () => {
@@ -29,45 +44,53 @@ export function AdminAuthGate() {
 
   if (status === 'authorized_owner' && user) {
     return (
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20">
-        <div className="max-w-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
-          <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-[var(--accent)]">
-            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Owner Verified</span>
+      <AdminLayout>
+        <Routes>
+          <Route index element={<AdminOverview />} />
+          <Route path="site" element={<SiteConfigView />} />
+          <Route path="posts" element={<PostsAdminView />} />
+          <Route path="about" element={<AboutAdminView />} />
+          <Route path="journal" element={<JournalAdminView />} />
+          <Route path="travels" element={<TravelsAdminView />} />
+          <Route path="culture" element={<CultureAdminView />} />
+          <Route path="collections" element={<CollectionsAdminView />} />
+          <Route path="media" element={<MediaLibraryView />} />
+          <Route path="socials" element={<SocialsAdminView />} />
+          <Route path="privacy" element={<PrivacyView />} />
+          <Route path="trash" element={<TrashView />} />
+          <Route path="export" element={<ExportBackupView />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Routes>
+      </AdminLayout>
+    );
+  }
+
+  // Dedicated Unauthorized Access page when a non-owner Google account signs in.
+  if (status === 'unauthorized') {
+    return (
+      <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-24">
+        <div className="max-w-lg mx-auto border border-red-500/40 bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
+          <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] uppercase text-red-400">
+            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+            <span>Unauthorized Access</span>
           </div>
           <h1 className="font-display text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
-            Access Confirmed
+            Owner access required
           </h1>
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            Signed in as <span className="font-mono text-[var(--text)]">{user.email}</span>. Your UID is verified against the out-of-band <code className="font-mono text-xs">admins/{'{uid}'}</code> record. The Admin Studio CMS will be built in Phase 4.
+            {error ??
+              'This Google account does not have owner permission for Vinay.World. The session has been signed out automatically.'}
           </p>
-          <dl className="divide-y divide-[var(--border)] border-y border-[var(--border)] text-xs font-mono">
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-[var(--text-muted)]">Project ID</dt>
-              <dd className="text-[var(--text)]">{FIREBASE_META.projectId}</dd>
-            </div>
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-[var(--text-muted)]">Database ID</dt>
-              <dd className="text-[var(--text)] truncate max-w-[300px]">
-                {FIREBASE_META.firestoreDatabaseId}
-              </dd>
-            </div>
-            <div className="py-3 flex justify-between gap-4">
-              <dt className="text-[var(--text-muted)]">Owner UID</dt>
-              <dd className="text-[var(--text)] truncate max-w-[300px]">{user.uid}</dd>
-            </div>
-          </dl>
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <EditorialButton variant="secondary" size="sm" onClick={() => void signOutOwner()}>
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sign out</span>
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border)]">
+            <EditorialButton onClick={() => void handleSignIn()} disabled={signingIn} size="sm">
+              {signingIn ? 'Opening Google Sign-In...' : 'Try another account'}
             </EditorialButton>
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Return Home</span>
+              <span>Return to public site</span>
             </Link>
           </div>
         </div>
@@ -79,21 +102,21 @@ export function AdminAuthGate() {
     <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-24">
       <div className="max-w-md mx-auto border border-[var(--border)] bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
         <div className="space-y-2">
-          <p className="font-mono text-[11px] tracking-[0.08em] text-[var(--text-muted)]">
-            Owner Access Only
+          <p className="font-mono text-[11px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
+            Private Admin Studio
           </p>
           <h1 className="font-display text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
             Vinay.World Admin
           </h1>
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            Public registration is disabled. Sign in with the provisioned owner Google account to verify access. Visitors do not need to sign in to browse the site.
+            Owner-only workspace protected by Firebase Authentication and Firestore Security Rules. Public registration is disabled.
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="border border-[var(--border-strong)] bg-[var(--surface)] p-4 text-xs leading-relaxed text-[var(--text)]"
+            className="border border-red-500/40 bg-red-950/20 p-4 text-xs leading-relaxed text-red-200"
           >
             {error}
           </div>
@@ -115,7 +138,7 @@ export function AdminAuthGate() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to public site</span>
           </Link>
-          <span className="font-mono text-[var(--text-muted)]">Phase 2 Gate</span>
+          <span className="font-mono text-[var(--text-muted)]">Single-owner</span>
         </div>
       </div>
     </section>

@@ -1,0 +1,478 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, Search, Trash2 } from 'lucide-react';
+import { useAuth } from '@/app/AuthContext';
+import {
+  createPost,
+  formatAdminDate,
+  listMediaAssets,
+  listPosts,
+  setRecordVisibility,
+  slugify,
+  softDeleteRecord,
+  updatePost,
+} from '@/lib/adminRepository';
+import { EditorialButton } from '@/components/EditorialButton';
+import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
+import { SafeMarkdown } from '@/components/SafeMarkdown';
+import {
+  ADMIN_INPUT_CLASS,
+  ADMIN_SELECT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
+  AdminField,
+  AdminSectionHeader,
+  ConfirmDialog,
+  PublishedCoverPicker,
+  ScheduleReadyNotice,
+  ToastBanner,
+  UnsavedIndicator,
+  VisibilityLabel,
+} from '../components/AdminPrimitives';
+import type { AdminMediaRecord, AdminPostRecord, Visibility } from '@/types/admin';
+
+interface PostForm {
+  title: string;
+  slug: string;
+  summary: string;
+  bodyMarkdown: string;
+  coverMediaId: string | null;
+  coverPublicUrl: string | null;
+  tagsText: string;
+  featured: boolean;
+}
+
+const EMPTY_FORM: PostForm = {
+  title: '',
+  slug: '',
+  summary: '',
+  bodyMarkdown: '',
+  coverMediaId: null,
+  coverPublicUrl: null,
+  tagsText: '',
+  featured: true,
+};
+
+export function PostsAdminView() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<AdminPostRecord[]>([]);
+  const [media, setMedia] = useState<AdminMediaRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [visFilter, setVisFilter] = useState<'all' | Visibility>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [form, setForm] = useState<PostForm>(EMPTY_FORM);
+  const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY_FORM));
+  const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const [busy, setBusy] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+
+  const load = async (keepId?: string | null) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [p, m] = await Promise.all([listPosts(), listMediaAssets()]);
+      const active = p.filter((item) => item.status === 'active');
+      setItems(active);
+      setMedia(m);
+      if (keepId) {
+        const found = active.find((x) => x.id === keepId);
+        if (found) selectItem(found);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load posts.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const selectItem = (item: AdminPostRecord) => {
+    const next: PostForm = {
+      title: item.title,
+      slug: item.slug,
+      summary: item.summary,
+      bodyMarkdown: item.bodyMarkdown,
+      coverMediaId: item.coverMediaId,
+      coverPublicUrl: item.coverPublicUrl,
+      tagsText: item.tags.join(', '),
+      featured: item.featured,
+    };
+    setSelectedId(item.id);
+    setForm(next);
+    setSavedSnap(JSON.stringify(next));
+  };
+
+  const startNew = () => {
+    setSelectedId(null);
+    setForm(EMPTY_FORM);
+    setSavedSnap(JSON.stringify(EMPTY_FORM));
+  };
+
+  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const dirty = JSON.stringify(form) !== savedSnap;
+
+  const filtered = useMemo(
+    () =>
+      items.filter((i) => {
+        const matchesSearch =
+          !search.trim() ||
+          i.title.toLowerCase().includes(search.toLowerCase()) ||
+          i.slug.toLowerCase().includes(search.toLowerCase());
+        const matchesVis = visFilter === 'all' || i.visibility === visFilter;
+        return matchesSearch && matchesVis;
+      }),
+    [items, search, visFilter]
+  );
+
+  const handleSave = async () => {
+    if (!user) return;
+    setBusy(true);
+    try {
+      const tags = form.tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const slug = form.slug.trim() || slugify(form.title);
+      if (selectedId) {
+        await updatePost(selectedId, { ...form, slug, tags });
+        setNotice({ kind: 'success', message: 'Post saved.' });
+        await load(selectedId);
+      } else {
+        const newId = await createPost(user.uid, { ...form, slug, tags });
+        setNotice({ kind: 'success', message: 'Created as draft.' });
+        await load(newId);
+      }
+    } catch (err) {
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Save failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVisibility = async (next: Visibility) => {
+    if (!selectedId) return;
+    setBusy(true);
+    try {
+      await setRecordVisibility('posts', selectedId, next);
+      setPublishOpen(false);
+      setNotice({
+        kind: 'success',
+        message: next === 'published' ? 'Post is now published.' : `Post moved to ${next}.`,
+      });
+      await load(selectedId);
+    } catch (err) {
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Update failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTrash = async () => {
+    if (!user || !selectedId) return;
+    setBusy(true);
+    try {
+      await softDeleteRecord(user.uid, 'posts', selectedId);
+      setTrashOpen(false);
+      startNew();
+      setNotice({ kind: 'success', message: 'Moved to Trash (30-day recovery window).' });
+      await load();
+    } catch (err) {
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Delete failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <EditorialLoadingState label="Loading featured posts" rows={2} />;
+  if (error) return <EditorialErrorState title="Unable to load posts" description={error} onRetry={() => void load()} />;
+
+  return (
+    <div className="space-y-8">
+      <AdminSectionHeader
+        eyebrow="Featured Posts"
+        title="Homepage Stories"
+        description="Manage featured personal stories displayed on the homepage. Every new story defaults to Draft."
+        actions={
+          <EditorialButton size="sm" onClick={startNew}>
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>New Draft</span>
+          </EditorialButton>
+        }
+      />
+
+      <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+        {/* List column */}
+        <div className="xl:col-span-4 space-y-4">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search stories..."
+                className={`${ADMIN_INPUT_CLASS} pl-9`}
+              />
+            </div>
+            <select
+              aria-label="Filter by visibility"
+              value={visFilter}
+              onChange={(e) => setVisFilter(e.target.value as 'all' | Visibility)}
+              className={`${ADMIN_SELECT_CLASS} !w-28 shrink-0`}
+            >
+              <option value="all">All</option>
+              <option value="draft">Draft</option>
+              <option value="private">Private</option>
+              <option value="published">Published</option>
+            </select>
+          </div>
+
+          <ul className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+            {filtered.length === 0 ? (
+              <li className="p-5 text-xs text-[var(--text-muted)]">No stories found.</li>
+            ) : (
+              filtered.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => selectItem(item)}
+                    className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
+                      selectedId === item.id
+                        ? 'bg-[var(--surface)]'
+                        : 'hover:bg-[var(--surface)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <VisibilityLabel visibility={item.visibility} />
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                        {item.featured ? 'Featured' : 'Standard'}
+                      </span>
+                    </div>
+                    <p className="font-medium text-sm text-[var(--text)] truncate">
+                      {item.title || 'Untitled'}
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {formatAdminDate(item.updatedAtIso)}
+                    </p>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+
+        {/* Split Editor + Live Preview */}
+        <div className="xl:col-span-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+            <div className="flex items-center gap-3">
+              <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
+              <UnsavedIndicator dirty={dirty} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <EditorialButton size="sm" disabled={busy || !form.title.trim()} onClick={() => void handleSave()}>
+                {selectedId ? 'Save Changes' : 'Save Draft'}
+              </EditorialButton>
+              {selected && selected.visibility !== 'published' && (
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || dirty}
+                  onClick={() => setPublishOpen(true)}
+                >
+                  Publish...
+                </EditorialButton>
+              )}
+              {selected && selected.visibility === 'published' && (
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void handleVisibility('draft')}
+                >
+                  Unpublish
+                </EditorialButton>
+              )}
+              {selected && selected.visibility !== 'private' && (
+                <EditorialButton
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void handleVisibility('private')}
+                >
+                  Make Private
+                </EditorialButton>
+              )}
+              {selected && (
+                <EditorialButton
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setTrashOpen(true)}
+                  className="hover:!text-red-400"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Trash</span>
+                </EditorialButton>
+              )}
+            </div>
+          </div>
+
+          <div className="flex md:hidden gap-4 border-b border-[var(--border)] text-sm">
+            {(['edit', 'preview'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setMobileTab(tab)}
+                className={`pb-2 capitalize cursor-pointer border-b-2 ${
+                  mobileTab === tab
+                    ? 'border-[var(--accent)] text-[var(--text)] font-medium'
+                    : 'border-transparent text-[var(--text-muted)]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className={`space-y-4 ${mobileTab === 'preview' ? 'hidden md:block' : ''}`}>
+              <AdminField label="Title">
+                <input
+                  type="text"
+                  maxLength={180}
+                  value={form.title}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    setForm({
+                      ...form,
+                      title: nextTitle,
+                      slug: selectedId ? form.slug : slugify(nextTitle),
+                    });
+                  }}
+                  className={ADMIN_INPUT_CLASS}
+                />
+              </AdminField>
+              <AdminField label="Slug" hint="lowercase, hyphens">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={form.slug}
+                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
+                />
+              </AdminField>
+              <AdminField label="Summary">
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={form.summary}
+                  onChange={(e) => setForm({ ...form, summary: e.target.value })}
+                  className={ADMIN_TEXTAREA_CLASS}
+                />
+              </AdminField>
+              <AdminField label="Body (Markdown)">
+                <textarea
+                  rows={9}
+                  maxLength={30000}
+                  value={form.bodyMarkdown}
+                  onChange={(e) => setForm({ ...form, bodyMarkdown: e.target.value })}
+                  className={`${ADMIN_TEXTAREA_CLASS} font-mono text-xs`}
+                />
+              </AdminField>
+              <AdminField label="Tags" hint="Comma-separated, max 12">
+                <input
+                  type="text"
+                  value={form.tagsText}
+                  onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
+                  className={ADMIN_INPUT_CLASS}
+                  placeholder="memory, summer, photography"
+                />
+              </AdminField>
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.featured}
+                  onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+                  className="accent-[var(--accent)] w-4 h-4"
+                />
+                <span>Feature on Homepage</span>
+              </label>
+              <PublishedCoverPicker
+                media={media}
+                mediaId={form.coverMediaId}
+                publicUrl={form.coverPublicUrl}
+                onChange={(coverMediaId, coverPublicUrl) =>
+                  setForm({ ...form, coverMediaId, coverPublicUrl })
+                }
+              />
+              <ScheduleReadyNotice />
+            </div>
+
+            <div
+              className={`border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4 ${
+                mobileTab === 'edit' ? 'hidden md:block' : ''
+              }`}
+            >
+              <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
+                Live Preview
+              </p>
+              {form.coverPublicUrl && (
+                <div className="aspect-[16/10] overflow-hidden bg-[var(--surface)]">
+                  <img
+                    src={form.coverPublicUrl}
+                    alt={form.title || 'Preview'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <h3 className="font-display text-3xl font-medium text-[var(--text)]">
+                {form.title || 'Untitled story'}
+              </h3>
+              {form.summary && (
+                <p className="font-display italic text-lg text-[var(--text-secondary)]">
+                  {form.summary}
+                </p>
+              )}
+              <SafeMarkdown content={form.bodyMarkdown || '_Body preview appears here._'} className="!text-sm" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={publishOpen}
+        title="Publish story publicly?"
+        description="This story will become immediately visible on the public website once confirmed."
+        confirmLabel="Publish now"
+        busy={busy}
+        onCancel={() => setPublishOpen(false)}
+        onConfirm={() => void handleVisibility('published')}
+        preview={
+          <div className="space-y-2">
+            <h4 className="font-display text-2xl text-[var(--text)]">{form.title}</h4>
+            <p className="text-xs text-[var(--text-secondary)]">{form.summary}</p>
+          </div>
+        }
+      />
+
+      <ConfirmDialog
+        open={trashOpen}
+        title="Move story to Trash?"
+        description="This story will be hidden immediately and kept in Trash for 30 days. You can restore it as a draft anytime during the recovery window."
+        confirmLabel="Move to Trash"
+        variant="danger"
+        busy={busy}
+        onCancel={() => setTrashOpen(false)}
+        onConfirm={() => void handleTrash()}
+      />
+    </div>
+  );
+}

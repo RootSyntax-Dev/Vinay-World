@@ -28,6 +28,35 @@ function ScrollToTop() {
   return null;
 }
 
+function AppShell() {
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+      <SiteHeader />
+      <main className="flex-1 w-full">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/visuals" element={<VisualsPage />} />
+          <Route path="/travels" element={<TravelsPage />} />
+          <Route path="/travels/:slug" element={<TravelDetailPage />} />
+          <Route path="/culture" element={<CulturePage />} />
+          <Route path="/journal" element={<JournalPage />} />
+          <Route path="/journal/:slug" element={<JournalDetailPage />} />
+          <Route path="/collections" element={<CollectionsPage />} />
+          <Route path="/collections/:slug" element={<CollectionDetailPage />} />
+          <Route path="/socials" element={<SocialsPage />} />
+          <Route path="/admin/*" element={<AdminAuthGate />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+      {!isAdmin && <SiteFooter />}
+    </div>
+  );
+}
+
 export function App() {
   return (
     <ErrorBoundary>
@@ -36,27 +65,7 @@ export function App() {
           <MotionConfig reducedMotion="user">
             <BrowserRouter>
               <ScrollToTop />
-              <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
-                <SiteHeader />
-                <main className="flex-1 w-full">
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/about" element={<AboutPage />} />
-                    <Route path="/visuals" element={<VisualsPage />} />
-                    <Route path="/travels" element={<TravelsPage />} />
-                    <Route path="/travels/:slug" element={<TravelDetailPage />} />
-                    <Route path="/culture" element={<CulturePage />} />
-                    <Route path="/journal" element={<JournalPage />} />
-                    <Route path="/journal/:slug" element={<JournalDetailPage />} />
-                    <Route path="/collections" element={<CollectionsPage />} />
-                    <Route path="/collections/:slug" element={<CollectionDetailPage />} />
-                    <Route path="/socials" element={<SocialsPage />} />
-                    <Route path="/admin/*" element={<AdminAuthGate />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
-                </main>
-                <SiteFooter />
-              </div>
+              <AppShell />
             </BrowserRouter>
           </MotionConfig>
         </AuthProvider>
