@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Vinay.World">
+  <title>Vinay.World</title>
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="#070709" />
+  <rect x="3.5" y="3.5" width="57" height="57" rx="9" fill="none" stroke="#2f2f38" stroke-width="1" />
+  <g transform="translate(3.45, -0.6)">
+    <path
+      fill="#f3f1ec"
+      d="M13.5 19 H26.0 V20.3 H24.5 C23.3 20.3 22.8 20.8 23.2 22.0 L30.5 39.4 L37.7 22.0 C38.2 20.8 37.6 20.3 36.2 20.3 H35.0 V19 H43.5 V20.3 H42.1 C40.8 20.3 40.1 20.9 39.6 22.1 L30.3 46.2 H28.8 L17.9 22.1 C17.3 20.9 16.6 20.3 15.2 20.3 H13.5 Z"
+    />
+    <circle cx="41.1" cy="43.8" r="2.4" fill="#d9a441" />
+  </g>
+</svg>
