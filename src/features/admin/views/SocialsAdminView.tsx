@@ -2,9 +2,19 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { createSocial, deleteSocial, listSocials, updateSocial } from '@/lib/adminRepository';
+import {
+  fetchSocialProxyStatus,
+  parseOfficialEmbed,
+  SOCIAL_PLATFORM_PRESETS,
+  type SocialProxyStatus,
+} from '@/lib/socialEmbeds';
+import { isValidHttpsUrl } from '@/lib/validators';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
-import { OfficialMediaEmbed } from '@/components/OfficialMediaEmbed';
+import {
+  OfficialMediaEmbed,
+  VerifiedSocialMetadataCard,
+} from '@/components/OfficialMediaEmbed';
 import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
@@ -36,7 +46,7 @@ const EMPTY: SocialForm = {
   displayName: '',
   handle: '',
   profileUrl: 'https://',
-  category: 'Directory',
+  category: 'Visual & Social',
   order: 0,
   isVisible: false,
   integrationMode: 'link_only',
@@ -47,6 +57,7 @@ const EMPTY: SocialForm = {
 export function SocialsAdminView() {
   const { user } = useAuth();
   const [items, setItems] = useState<AdminSocialRecord[]>([]);
+  const [proxyStatus, setProxyStatus] = useState<SocialProxyStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -60,8 +71,9 @@ export function SocialsAdminView() {
     setLoading(true);
     setError(null);
     try {
-      const list = await listSocials();
+      const [list, status] = await Promise.all([listSocials(), fetchSocialProxyStatus()]);
       setItems(list);
+      setProxyStatus(status);
       if (keepId) {
         const found = list.find((x) => x.id === keepId);
         if (found) selectItem(found);
@@ -102,19 +114,62 @@ export function SocialsAdminView() {
     setSavedSnap(JSON.stringify(next));
   };
 
+  const applyPreset = (preset: (typeof SOCIAL_PLATFORM_PRESETS)[number]) => {
+    setForm((prev) => ({
+      ...prev,
+      platformKey: preset.key,
+      displayName: prev.displayName || (preset.key === 'custom' ? '' : preset.displayName),
+      category: preset.category,
+      profileUrl:
+        prev.profileUrl === 'https://' || !prev.profileUrl
+          ? preset.placeholderUrl
+          : prev.profileUrl,
+      integrationMode: preset.supportsEmbed ? prev.integrationMode : 'link_only',
+      embedId: preset.supportsEmbed ? prev.embedId : '',
+    }));
+  };
+
   const dirty = JSON.stringify(form) !== savedSnap;
+  const urlValid = isValidHttpsUrl(form.profileUrl.trim());
+  const embedProvider: 'youtube' | 'spotify' | 'none' =
+    form.platformKey.toLowerCase() === 'youtube'
+      ? 'youtube'
+      : form.platformKey.toLowerCase() === 'spotify'
+        ? 'spotify'
+        : 'none';
+  const parsedEmbed =
+    form.integrationMode !== 'link_only' && embedProvider !== 'none'
+      ? parseOfficialEmbed(embedProvider, form.embedId)
+      : null;
 
   const handleSave = async () => {
     if (!user) return;
+    if (!urlValid) {
+      setNotice({ kind: 'error', message: 'Profile URL must be a valid https:// address.' });
+      return;
+    }
+    if (form.integrationMode !== 'link_only' && embedProvider !== 'none' && form.embedId.trim() && !parsedEmbed) {
+      setNotice({
+        kind: 'error',
+        message: 'Embed ID or URL is invalid for this platform. Paste a valid official URL or ID.',
+      });
+      return;
+    }
+
     setBusy(true);
     try {
+      const normalizedEmbedId =
+        form.integrationMode === 'link_only'
+          ? null
+          : parsedEmbed?.canonicalEmbedId ?? (form.embedId.trim() || null);
+
       if (selectedId) {
         await updateSocial(selectedId, {
           ...form,
-          embedId: form.embedId.trim() || null,
+          embedId: normalizedEmbedId,
           note: form.note.trim() || null,
         });
-        setNotice({ kind: 'success', message: 'Social link updated.' });
+        setNotice({ kind: 'success', message: 'Social profile updated.' });
         await load(selectedId);
       } else {
         // Firestore rules require isVisible: false on create (privacy-first default).
@@ -126,12 +181,12 @@ export function SocialsAdminView() {
           category: form.category,
           order: form.order,
           integrationMode: form.integrationMode,
-          embedId: form.embedId.trim() || null,
+          embedId: normalizedEmbedId,
           note: form.note.trim() || null,
         });
         setNotice({
           kind: 'success',
-          message: 'Profile added as Hidden. Toggle Visible and Save to show it publicly.',
+          message: 'Profile added as Hidden. Enable visibility and save to display it publicly.',
         });
         await load(id);
       }
@@ -161,19 +216,12 @@ export function SocialsAdminView() {
   if (loading) return <EditorialLoadingState label="Loading socials directory" rows={2} />;
   if (error) return <EditorialErrorState title="Unable to load socials" description={error} onRetry={() => void load()} />;
 
-  const previewProvider =
-    form.integrationMode === 'official_embed' && form.platformKey === 'youtube'
-      ? 'youtube'
-      : form.integrationMode === 'official_embed' && form.platformKey === 'spotify'
-        ? 'spotify'
-        : 'none';
-
   return (
     <div className="space-y-8">
       <AdminSectionHeader
-        eyebrow="Socials"
-        title="Extensible Social Directory"
-        description="Add Instagram, YouTube, Spotify, X, Facebook, TikTok, or any future platform. New profiles always begin hidden."
+        eyebrow="Socials & Integrations"
+        title="Directory & Official Embeds"
+        description="Manage YouTube, Spotify, Instagram, Facebook, X, TikTok, or any custom platform. Lower Order numbers appear first as featured links."
         actions={
           <EditorialButton size="sm" onClick={startNew}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -181,6 +229,28 @@ export function SocialsAdminView() {
           </EditorialButton>
         }
       />
+
+      {/* Server-side API connector availability */}
+      {proxyStatus && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs font-mono">
+          <div>
+            <p className="text-[var(--text-muted)] uppercase text-[10px]">Official Embeds</p>
+            <p className="text-[var(--accent)] mt-0.5">Always enabled (no API key)</p>
+          </div>
+          <div>
+            <p className="text-[var(--text-muted)] uppercase text-[10px]">YouTube Data API</p>
+            <p className={`mt-0.5 ${proxyStatus.youtubeApiConfigured ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
+              {proxyStatus.youtubeApiConfigured ? 'Configured server-side' : 'Optional — not configured'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[var(--text-muted)] uppercase text-[10px]">Spotify Web API</p>
+            <p className={`mt-0.5 ${proxyStatus.spotifyApiConfigured ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
+              {proxyStatus.spotifyApiConfigured ? 'Configured server-side' : 'Optional — not configured'}
+            </p>
+          </div>
+        </div>
+      )}
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
@@ -201,11 +271,13 @@ export function SocialsAdminView() {
                   <div className="flex items-center justify-between gap-2">
                     <VisibilityLabel visibility={item.isVisible ? 'visible' : 'hidden'} />
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                      {item.platformKey}
+                      {item.platformKey} · #{item.order}
                     </span>
                   </div>
                   <p className="text-sm font-medium text-[var(--text)] truncate">{item.displayName}</p>
-                  <p className="font-mono text-[10px] text-[var(--text-muted)] truncate">{item.handle || item.profileUrl}</p>
+                  <p className="font-mono text-[10px] text-[var(--text-muted)] truncate">
+                    {item.integrationMode === 'link_only' ? 'Link only' : item.integrationMode}
+                  </p>
                 </button>
               </li>
             ))
@@ -231,9 +303,32 @@ export function SocialsAdminView() {
             </div>
           </div>
 
+          {/* Quick platform presets */}
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Platform Presets
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {SOCIAL_PLATFORM_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                    form.platformKey === preset.key
+                      ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--bg-subtle)]'
+                      : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {preset.displayName}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-4 max-w-2xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AdminField label="Platform Key" hint="e.g., instagram, youtube, custom">
+              <AdminField label="Platform Key" hint="lowercase">
                 <input
                   type="text"
                   maxLength={40}
@@ -273,7 +368,11 @@ export function SocialsAdminView() {
                 />
               </AdminField>
             </div>
-            <AdminField label="Profile URL" hint="https:// required">
+            <AdminField
+              label="Profile URL"
+              hint="https:// required"
+              error={form.profileUrl.length > 8 && !urlValid ? 'Enter a valid https:// URL.' : undefined}
+            >
               <input
                 type="url"
                 value={form.profileUrl}
@@ -281,6 +380,7 @@ export function SocialsAdminView() {
                 className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
               />
             </AdminField>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <AdminField label="Integration Mode">
                 <select
@@ -290,20 +390,19 @@ export function SocialsAdminView() {
                   }
                   className={ADMIN_SELECT_CLASS}
                 >
-                  <option value="link_only">Link only</option>
-                  <option value="official_embed">Official embed</option>
-                  <option value="verified_api">Verified API</option>
+                  <option value="link_only">Link only (embed off)</option>
+                  <option value="official_embed" disabled={embedProvider === 'none'}>
+                    Official embed
+                  </option>
+                  <option value="verified_api" disabled={embedProvider === 'none'}>
+                    Official embed + API card
+                  </option>
                 </select>
               </AdminField>
-              <AdminField label="Embed ID (optional)">
-                <input
-                  type="text"
-                  value={form.embedId}
-                  onChange={(e) => setForm({ ...form, embedId: e.target.value })}
-                  className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
-                />
-              </AdminField>
-              <AdminField label="Order">
+              <AdminField
+                label="Order (Featured first)"
+                hint="0 = top"
+              >
                 <input
                   type="number"
                   min={0}
@@ -314,6 +413,35 @@ export function SocialsAdminView() {
                 />
               </AdminField>
             </div>
+
+            {embedProvider !== 'none' && form.integrationMode !== 'link_only' && (
+              <AdminField
+                label={
+                  embedProvider === 'youtube'
+                    ? 'YouTube Video / Playlist URL or ID'
+                    : 'Spotify Track / Album / Playlist URL or ID'
+                }
+                hint="Auto-normalized on save"
+                error={
+                  form.embedId.trim() && !parsedEmbed
+                    ? 'Paste a valid official URL or ID.'
+                    : undefined
+                }
+              >
+                <input
+                  type="text"
+                  value={form.embedId}
+                  onChange={(e) => setForm({ ...form, embedId: e.target.value })}
+                  className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
+                  placeholder={
+                    embedProvider === 'youtube'
+                      ? 'https://www.youtube.com/playlist?list=PL... or video ID'
+                      : 'https://open.spotify.com/playlist/... or playlist/...'
+                  }
+                />
+              </AdminField>
+            )}
+
             <AdminField label="Short Note (optional)">
               <textarea
                 rows={2}
@@ -336,16 +464,20 @@ export function SocialsAdminView() {
               </label>
             ) : (
               <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                New profiles are always saved hidden first (enforced by security rules). Enable visibility after saving.
+                New profiles are saved hidden first (enforced by security rules). Enable visibility after saving.
               </p>
             )}
 
-            {previewProvider !== 'none' && form.embedId && (
-              <div className="pt-4">
+            {form.integrationMode !== 'link_only' && embedProvider !== 'none' && form.embedId.trim() && (
+              <div className="pt-4 space-y-4">
+                {form.integrationMode === 'verified_api' && (
+                  <VerifiedSocialMetadataCard provider={embedProvider} embedId={form.embedId} />
+                )}
                 <OfficialMediaEmbed
-                  provider={previewProvider}
+                  provider={embedProvider}
                   embedId={form.embedId}
                   title={`${form.displayName || 'Social'} preview`}
+                  showMetadataFallback
                 />
               </div>
             )}

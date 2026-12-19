@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { getApps, getApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { verifyImageExifGpsFree } from './server/exifVerify.js';
+import { createSocialProxyRouter, getProxyConfigStatus } from './server/socialProxy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,8 +53,12 @@ async function startServer() {
     res.json({
       exifVerifyEndpoint: verifier.enabled,
       storageBucketConfigured: Boolean(verifier.storageBucket),
+      socialProxy: getProxyConfigStatus(),
     });
   });
+
+  // Official server-side social API proxy (optional YouTube Data API & Spotify Web API).
+  app.use('/api/proxy', createSocialProxyRouter());
 
   // Server-side EXIF GPS verification endpoint (no IAM needed — verifies ID token only).
   app.post(
