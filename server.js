@@ -18,7 +18,7 @@ const ALLOWED_VERIFY_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', '
 
 async function initTokenVerifier() {
   try {
-    const raw = await fs.readFile(path.join(__dirname, 'firebase-applet-config.json'), 'utf-8');
+    const raw = await fs.readFile(path.join(__dirname, 'firebase', 'firebase-applet-config.json'), 'utf-8');
     const cfg = JSON.parse(raw);
     if (!cfg?.projectId || cfg.projectId === 'remixed-project-id') {
       return { enabled: false, storageBucket: null };

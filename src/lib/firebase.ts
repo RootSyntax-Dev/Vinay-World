@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import firebaseConfig from '../../firebase-applet-config.json';
+import firebaseConfig from '../../firebase/firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
@@ -35,7 +35,7 @@ export async function testFirestoreConnection(): Promise<boolean> {
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.toLowerCase().includes('the client is offline')) {
-      console.error('Firebase connectivity check failed: client is offline. Check firebase-applet-config.json.');
+      console.error('Firebase connectivity check failed: client is offline. Check firebase/firebase-applet-config.json.');
       return false;
     }
     return true;

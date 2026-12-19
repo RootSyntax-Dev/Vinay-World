@@ -109,7 +109,7 @@ test('verifyImageExifGpsFree fails closed on MIME spoofing and malformed headers
 });
 
 test('firestore.rules enforces required Phase 2 security invariants', async () => {
-  const rules = await fs.readFile('firestore.rules', 'utf-8');
+  const rules = await fs.readFile('firebase/firestore.rules', 'utf-8');
   assert.match(rules, /rules_version\s*=\s*'2';/);
   assert.match(rules, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
   assert.match(rules, /allow list, create, update, delete: if false;/);
@@ -120,8 +120,8 @@ test('firestore.rules enforces required Phase 2 security invariants', async () =
 });
 
 test('storage.rules enforces private zero-token vault and named database ID', async () => {
-  const storageRules = await fs.readFile('storage.rules', 'utf-8');
-  const cfg = JSON.parse(await fs.readFile('firebase-applet-config.json', 'utf-8'));
+  const storageRules = await fs.readFile('firebase/storage.rules', 'utf-8');
+  const cfg = JSON.parse(await fs.readFile('firebase/firebase-applet-config.json', 'utf-8'));
   assert.ok(storageRules.includes(cfg.firestoreDatabaseId));
   assert.match(storageRules, /hasNoDownloadToken\(\)/);
   assert.match(storageRules, /exifGpsVerified == 'true'/);

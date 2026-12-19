@@ -21,7 +21,7 @@ if (!ownerUid || !ownerEmail) {
   process.exit(1);
 }
 
-const config = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+const config = JSON.parse(fs.readFileSync('firebase/firebase-applet-config.json', 'utf8'));
 
 const app = initializeApp({
   credential: applicationDefault(),

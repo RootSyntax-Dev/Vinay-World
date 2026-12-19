@@ -12,7 +12,7 @@ Vinay.World is a single-owner neo-editorial personal digital universe built as a
 - **Frontend:** React 19, TypeScript 7, Vite 8, Tailwind CSS v4, Framer Motion, Lucide Icons, React Router v7, `react-markdown`.
 - **Server:** Express 4 (`server.js`) serving Vite middleware in development and static `dist/` in production, plus token-verified EXIF verification, rate-limited social metadata proxy, dynamic `robots.txt` / `sitemap.xml`, and security headers.
 - **Database & Auth:** Firebase Authentication (Google Sign-In, single-owner bootstrap via `admins/{uid}`) and Cloud Firestore using the named database `ai-studio-vinayworld-f56e4231-de67-49f9-8016-754859bfe0e3` (never `(default)`).
-- **Storage Vault:** Designed for Firebase Storage bucket `stable-invention-h3x0l.firebasestorage.app` with private-vault vs. public-published prefix separation (`storage.rules` + `storage.cors.json`).
+- **Storage Vault:** Designed for Firebase Storage bucket `stable-invention-h3x0l.firebasestorage.app` with private-vault vs. public-published prefix separation (`firebase/storage.rules` + `firebase/storage.cors.json`).
 
 ### Directory Layout
 ```text
@@ -22,13 +22,14 @@ Vinay.World is a single-owner neo-editorial personal digital universe built as a
 ├── server/
 │   ├── exifVerify.js                 # Server-side binary EXIF GPS verification (fail-closed)
 │   └── socialProxy.js                # Rate-limited /api/proxy/* connectors for YouTube & Spotify APIs
-├── firestore.rules                   # Deployed Firestore security rules (ESLint clean)
-├── firestore.rules.test.ts           # Emulator rules test suite (run locally with Java)
-├── storage.rules                     # Firebase Storage rules (private vault zero-token enforcement)
-├── storage.cors.json                 # Bucket CORS config for authenticated getBlob() previews
-├── firebase-applet-config.json       # Firebase web app config & named database ID
-├── firebase-blueprint.json           # Firestore schema blueprint
-├── security_spec.md                  # Threat model & security invariants
+├── firebase/
+│   ├── firestore.rules               # Deployed Firestore security rules (ESLint clean)
+│   ├── firestore.rules.test.ts       # Emulator rules test suite (run locally with Java)
+│   ├── storage.rules                 # Firebase Storage rules (private vault zero-token enforcement)
+│   ├── storage.cors.json             # Bucket CORS config for authenticated getBlob() previews
+│   ├── firebase-applet-config.json   # Firebase web app config & named database ID
+│   ├── firebase-blueprint.json       # Firestore schema blueprint
+│   └── security_spec.md              # Threat model & security invariants
 ├── .env.example                      # Server-only optional environment variable template
 ├── tests/
 │   ├── security.test.mjs             # EXIF GPS verifier & security logic unit tests
@@ -74,10 +75,10 @@ Vinay.World is a single-owner neo-editorial personal digital universe built as a
   - Preserved `README.md` untouched.
 - [x] **Phase 2 — Firebase & Security**
   - Firebase web app provisioned and named Firestore database configured (`ai-studio-vinayworld-f56e4231-de67-49f9-8016-754859bfe0e3`).
-  - Deployed `firestore.rules` (exact `hasOnly(...)` allowlists, owner-only writes, public read restricted to published/active).
-  - Authored `storage.rules`, `storage.cors.json`, `docs/FIREBASE_SETUP.md`, and `docs/bootstrap-owner.example.mjs`.
+  - Deployed `firebase/firestore.rules` (exact `hasOnly(...)` allowlists, owner-only writes, public read restricted to published/active).
+  - Authored `firebase/storage.rules`, `firebase/storage.cors.json`, `docs/FIREBASE_SETUP.md`, and `docs/bootstrap-owner.example.mjs`.
   - Built fail-closed `POST /api/media/verify-exif` binary verifier requiring a verified Firebase ID token.
-  - Created `security_spec.md` and `tests/security.test.mjs`.
+  - Created `firebase/security_spec.md` and `tests/security.test.mjs`.
 - [x] **Phase 3 — Public Website (11 Routes)**
   - Home (`/`), About (`/about`), Visuals (`/visuals` with masonry gallery & lightbox supporting keyboard nav and mobile swipe).
   - Travels (`/travels` & `/travels/:slug`), Culture (`/culture`), Journal (`/journal` & `/journal/:slug`).
@@ -109,7 +110,7 @@ Vinay.World is a single-owner neo-editorial personal digital universe built as a
 | `compile_applet` (`vite build`) | **Passed** |
 | `lint_applet` (`tsc --noEmit && node --check server.js`) | **Passed** |
 | `node --test tests/security.test.mjs tests/socialProxy.test.mjs` | **12/12 passed** |
-| `npx eslint firestore.rules` | **0 errors, 0 warnings** |
+| `npx eslint firebase/firestore.rules` | **0 errors, 0 warnings** |
 | `bun audit` | **0 vulnerabilities (521 packages checked)** |
 | Static security grep (`dangerouslySetInnerHTML`, `innerHTML`, `window.alert/confirm/prompt`, `navigator.geolocation`, hardcoded keys) | **Clean** (1 JSDoc comment match in `AdminPrimitives.tsx:155` only) |
 | Live HTTP route & API check (15 public/admin routes + `/api/health`, `/api/config/status`, `/api/proxy/status`) | **All `200 OK`** |
@@ -129,10 +130,10 @@ Vinay.World is a single-owner neo-editorial personal digital universe built as a
 ## 4. Known Limitations
 
 1. **Owner bootstrap not yet executed:** The initial `admins/{uid}` document must be provisioned out-of-band by the owner (see `docs/FIREBASE_SETUP.md` and `docs/bootstrap-owner.example.mjs`).
-2. **Firebase Storage bucket not yet enabled:** Enabling Cloud Storage may require upgrading to the Blaze plan, so it was intentionally left untouched. `storage.rules` and `storage.cors.json` are ready to apply once enabled.
+2. **Firebase Storage bucket not yet enabled:** Enabling Cloud Storage may require upgrading to the Blaze plan, so it was intentionally left untouched. `firebase/storage.rules` and `firebase/storage.cors.json` are ready to apply once enabled.
 3. **Optional API credentials unset:** YouTube Data API and Spotify Web API metadata cards require server-side keys (`YOUTUBE_API_KEY`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`); official iframe embeds work without them.
 4. **Tests requiring external runtimes:**
-   - `firestore.rules.test.ts` requires Java + Firebase Local Emulator, which is unavailable in this container.
+   - `firebase/firestore.rules.test.ts` requires Java + Firebase Local Emulator, which is unavailable in this container.
    - Lighthouse CLI scores and authenticated end-to-end Firebase CRUD/Storage upload browser verification must be run after owner bootstrap and Storage enablement.
 5. **Scheduled auto-publishing:** Architecture is schedule-ready in the Admin UI, but automated time-triggered publishing requires a future server-side cron/worker (kept out of Firestore rules to preserve strict `hasOnly(...)` allowlists).
 6. **Future bundle polish (optional):** `vendor-firebase` (`1.4M` uncompressed) and the hero JPEG (`680K`) can be further reduced (e.g., WebP conversion and dynamic Auth/Storage imports) if desired after launch.
@@ -168,7 +169,7 @@ Push/sync the project to your GitHub repository (`RootSyntax-Dev/Vinay-World`) a
 3. Once you approve enabling Firebase Storage for `stable-invention-h3x0l.firebasestorage.app`, deploy Storage rules and CORS:
    ```bash
    firebase deploy --only storage --project stable-invention-h3x0l
-   gcloud storage buckets update gs://stable-invention-h3x0l.firebasestorage.app --cors-file=storage.cors.json
+   gcloud storage buckets update gs://stable-invention-h3x0l.firebasestorage.app --cors-file=firebase/storage.cors.json
    ```
 
 ### Step 3: Hosting & Runtime Configuration
@@ -207,7 +208,7 @@ gcloud storage cp -r gs://stable-invention-h3x0l.firebasestorage.app ./backups/v
 - Permanent deletion queues related records in `deletionQueue` for cascading cleanup.
 
 ### Disaster Recovery Procedure
-1. Redeploy source code from GitHub (`npm ci && npm run build && npm start`) and re-apply `firestore.rules` / `storage.rules`.
+1. Redeploy source code from GitHub (`npm ci && npm run build && npm start`) and re-apply `firebase/firestore.rules` / `firebase/storage.rules`.
 2. Re-create the single `admins/{uid}` document out-of-band if restoring into a fresh Firebase project.
 3. Restore Firestore documents from the latest Admin Studio JSON archive (or Firestore managed export if enabled).
 4. Re-upload mirrored media files and verify checksums against the SHA-256 manifest before promoting any item to public status.

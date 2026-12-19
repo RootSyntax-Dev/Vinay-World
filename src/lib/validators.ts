@@ -1,5 +1,5 @@
 /**
- * Synchronized TypeScript validation helpers mirroring firebase-blueprint.json & firestore.rules.
+ * Synchronized TypeScript validation helpers mirroring firebase/firebase-blueprint.json & firebase/firestore.rules.
  */
 
 export const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;

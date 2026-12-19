@@ -3,7 +3,7 @@
  *
  * Run locally with Java + Firebase CLI installed:
  *   npm install --save-dev @firebase/rules-unit-testing vitest
- *   firebase emulators:exec --only firestore "npx vitest run firestore.rules.test.ts"
+ *   firebase emulators:exec --only firestore "npx vitest run firebase/firestore.rules.test.ts"
  */
 import fs from 'node:fs';
 import {
@@ -24,7 +24,7 @@ beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: 'vinay-world-rules-test',
     firestore: {
-      rules: fs.readFileSync('firestore.rules', 'utf8'),
+      rules: fs.readFileSync('firebase/firestore.rules', 'utf8'),
     },
   });
 });
