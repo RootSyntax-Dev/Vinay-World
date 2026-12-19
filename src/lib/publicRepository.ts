@@ -63,7 +63,7 @@ function sortByDateDesc<T extends { publishedAtIso?: string }>(items: T[]): T[] 
 }
 
 function mapMedia(id: string, data: DocumentData): PublicMedia | null {
-  const publicUrl = safeUrl(data.publicUrl);
+  const publicUrl = safeUrl(data.publicUrl) || safeUrl(data.secure_url);
   if (!publicUrl || data.storageBucketArea !== 'public') return null;
   if (data.mediaType === 'image' && data.exifGpsVerified !== true) return null;
   return {

@@ -190,7 +190,7 @@ service cloud.firestore {
 
     function isValidMediaAsset(data) {
       return data.keys().hasAll(['ownerId', 'title', 'mediaType', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'mimeType', 'byteSize', 'exifGpsStripped', 'exifGpsVerified', 'visibility', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'mediaType', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'thumbnailPath', 'mimeType', 'byteSize', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'mediaType', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'secure_url', 'public_id', 'thumbnailPath', 'mimeType', 'byteSize', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
         && data.ownerId is string && isValidId(data.ownerId)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && data.mediaType in ['image', 'video']
@@ -201,6 +201,8 @@ service cloud.firestore {
         && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 512
         && data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm']
         && data.byteSize is number && data.byteSize >= 0 && data.byteSize <= 104857600
+        && isOptionalHttpsUrlOrNull(data, 'secure_url')
+        && isOptionalString(data, 'public_id', 512)
         && isOptionalString(data, 'thumbnailPath', 512)
         && isOptionalString(data, 'checksumSha256', 64)
         && data.exifGpsStripped is bool
@@ -470,7 +472,7 @@ service cloud.firestore {
         && isValidId(mediaId)
         && isValidMediaAsset(incoming())
         && isValidUpdateCommon(incoming(), existing())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'thumbnailPath', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'series', 'caption', 'altText', 'storageBucketArea', 'storagePath', 'publicUrl', 'secure_url', 'public_id', 'thumbnailPath', 'checksumSha256', 'exifGpsStripped', 'exifGpsVerified', 'exifSafe', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
       allow delete: if isOwner() && isValidId(mediaId);
     }
 

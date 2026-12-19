@@ -64,7 +64,11 @@ export function TrashView() {
     if (!user || !targetDelete) return;
     setBusy(true);
     try {
-      const storagePaths = targetDelete.storagePath ? [targetDelete.storagePath] : [];
+      const storagePaths = targetDelete.public_id
+        ? [`cloudinary:${targetDelete.public_id}`]
+        : targetDelete.storagePath
+          ? [targetDelete.storagePath]
+          : [];
       const res = await permanentlyDeleteRecord(
         user.uid,
         targetDelete.collection,

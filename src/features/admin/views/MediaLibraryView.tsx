@@ -10,11 +10,13 @@ import {
   updateMediaMetadata,
 } from '@/lib/adminRepository';
 import { stripExifGpsClientSide } from '@/lib/exifUtils';
+import { getCloudinaryConfigStatus, uploadToCloudinaryUnsigned } from '@/lib/cloudinaryUpload';
 import {
+  demoteCloudinaryToPrivate,
   demotePublicToPrivate,
   fetchPrivatePreviewBlobUrl,
+  promoteCloudinaryToPublic,
   promotePrivateToPublic,
-  uploadPrivateMedia,
   verifyPublicUrlRevoked,
   type PrivatePreviewHandle,
 } from '@/lib/mediaStorageAdapter';
@@ -67,6 +69,7 @@ export function MediaLibraryView() {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewHandleRef = useRef<PrivatePreviewHandle | null>(null);
+  const cloudinaryStatus = getCloudinaryConfigStatus();
 
   const [items, setItems] = useState<AdminMediaRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,14 +198,14 @@ export function MediaLibraryView() {
       }
 
       const mediaId = generateDocId('med');
-      const uploaded = await uploadPrivateMedia({
-        ownerUid: user.uid,
+      const uploaded = await uploadToCloudinaryUnsigned({
         mediaId,
         file: uploadBlob,
         mediaType,
       });
 
       const baseTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+      const privateStoragePath = `private/${user.uid}/${uploaded.public_id}`.slice(0, 512);
       await createMediaAssetRecord({
         ownerUid: user.uid,
         mediaId,
@@ -211,7 +214,9 @@ export function MediaLibraryView() {
         series: uploadSeries.trim() || 'Archive',
         caption: '',
         altText: baseTitle || 'Archive media',
-        storagePath: uploaded.storagePath,
+        storagePath: privateStoragePath,
+        secure_url: uploaded.secure_url,
+        public_id: uploaded.public_id,
         mimeType: uploaded.mimeType,
         byteSize: uploaded.byteSize,
         checksumSha256: uploaded.checksumSha256,
@@ -220,7 +225,7 @@ export function MediaLibraryView() {
 
       setNotice({
         kind: 'success',
-        message: 'Uploaded strictly to your private vault as Draft. Zero public URL created.',
+        message: 'Uploaded to Cloudinary and saved as a private Draft (hidden from public site until verified & published).',
       });
       await load(mediaId);
     } catch (err) {
@@ -264,8 +269,9 @@ export function MediaLibraryView() {
     setPreviewTitle(item.title);
     setPreviewType(item.mediaType);
 
-    if (item.storageBucketArea === 'public' && item.publicUrl) {
-      setPreviewUrl(item.publicUrl);
+    const directUrl = item.secure_url || item.publicUrl;
+    if (directUrl) {
+      setPreviewUrl(directUrl);
       return;
     }
 
@@ -288,11 +294,20 @@ export function MediaLibraryView() {
     if (!selected) return;
     setBusy(true);
     try {
-      await promotePrivateToPublic({
-        mediaId: selected.id,
-        privateStoragePath: selected.storagePath,
-        mediaType: selected.mediaType,
-      });
+      if (selected.secure_url && selected.public_id) {
+        await promoteCloudinaryToPublic({
+          mediaId: selected.id,
+          secureUrl: selected.secure_url,
+          publicId: selected.public_id,
+          mediaType: selected.mediaType,
+        });
+      } else {
+        await promotePrivateToPublic({
+          mediaId: selected.id,
+          privateStoragePath: selected.storagePath,
+          mediaType: selected.mediaType,
+        });
+      }
       setPublishOpen(false);
       setNotice({
         kind: 'success',
@@ -317,6 +332,24 @@ export function MediaLibraryView() {
     if (!user || !selected) return;
     setBusy(true);
     try {
+      if (selected.secure_url && selected.public_id) {
+        await demoteCloudinaryToPrivate({
+          ownerUid: user.uid,
+          mediaId: selected.id,
+          publicId: selected.public_id,
+          targetVisibility: 'private',
+          targetStatus: 'active',
+        });
+        setDemoteOpen(false);
+        setNotice({
+          kind: 'success',
+          message:
+            'Moved back to private and hidden from all public pages. (To revoke the Cloudinary CDN file itself, delete it in your Cloudinary dashboard.)',
+        });
+        await load(selected.id);
+        return;
+      }
+
       const previousUrl = selected.publicUrl;
       const res = await demotePublicToPrivate({
         ownerUid: user.uid,
@@ -358,6 +391,7 @@ export function MediaLibraryView() {
         storageBucketArea: selected.storageBucketArea,
         storagePath: selected.storagePath,
         publicUrl: selected.publicUrl,
+        public_id: selected.public_id,
       });
       setTrashOpen(false);
       setSelectedId(null);
@@ -379,7 +413,7 @@ export function MediaLibraryView() {
       <AdminSectionHeader
         eyebrow="Media Library"
         title="Private Vault & Public Releases"
-        description="Uploads land in your zero-token private vault first. Images must pass server-side EXIF GPS verification before public publishing."
+        description="Uploads strip EXIF GPS client-side and go to Cloudinary as Drafts first. Images must pass server-side EXIF GPS verification before public publishing."
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -391,7 +425,7 @@ export function MediaLibraryView() {
             />
             <EditorialButton
               size="sm"
-              disabled={uploading}
+              disabled={uploading || !cloudinaryStatus.configured}
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
@@ -400,6 +434,14 @@ export function MediaLibraryView() {
           </div>
         }
       />
+
+      {!cloudinaryStatus.configured && (
+        <div className="border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-[var(--text)]">
+          Cloudinary unsigned upload is not configured yet. Add{' '}
+          <code className="font-mono">VITE_CLOUDINARY_CLOUD_NAME</code> and{' '}
+          <code className="font-mono">VITE_CLOUDINARY_UPLOAD_PRESET</code> to your environment before uploading media.
+        </div>
+      )}
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
@@ -473,12 +515,14 @@ export function MediaLibraryView() {
             <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-10 text-center space-y-2">
               <p className="font-display text-2xl text-[var(--text)]">No media uploaded yet</p>
               <p className="text-xs text-[var(--text-secondary)]">
-                Note: Firebase Storage requires the bucket to be enabled on your Firebase project before uploads succeed.
+                Upload photos or videos via Cloudinary Unsigned Upload. Images have EXIF GPS stripped locally before upload and remain hidden from the public site until verified and published.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {filtered.map((item) => (
+              {filtered.map((item) => {
+                const thumbUrl = item.secure_url || item.publicUrl;
+                return (
                 <div
                   key={item.id}
                   className={`border transition-colors bg-[var(--bg-subtle)] ${
@@ -492,12 +536,20 @@ export function MediaLibraryView() {
                     onClick={() => selectItem(item)}
                     className="w-full text-left cursor-pointer"
                   >
-                    <div className="aspect-[16/10] bg-[var(--surface)] overflow-hidden flex items-center justify-center">
-                      {item.storageBucketArea === 'public' && item.publicUrl && item.mediaType === 'image' ? (
+                    <div className="relative aspect-[16/10] bg-[var(--surface)] overflow-hidden flex items-center justify-center">
+                      {thumbUrl && item.mediaType === 'image' ? (
                         <img
-                          src={item.publicUrl}
+                          src={thumbUrl}
                           alt={item.altText}
+                          loading="lazy"
                           referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : thumbUrl && item.mediaType === 'video' ? (
+                        <video
+                          src={thumbUrl}
+                          muted
+                          preload="metadata"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -507,6 +559,15 @@ export function MediaLibraryView() {
                             {item.storageBucketArea === 'private' ? 'Private vault' : item.mediaType}
                           </span>
                         </div>
+                      )}
+                      {thumbUrl && item.storageBucketArea === 'private' && (
+                        <span
+                          aria-label="Private — hidden from public site"
+                          className="absolute top-2 left-2 inline-flex items-center gap-1 bg-black/75 text-[#f3f1ec] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em]"
+                        >
+                          <Lock className="w-3 h-3" aria-hidden="true" />
+                          <span>Private</span>
+                        </span>
                       )}
                     </div>
                     <div className="p-3.5 space-y-1">
@@ -523,7 +584,8 @@ export function MediaLibraryView() {
                     </div>
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -566,6 +628,12 @@ export function MediaLibraryView() {
                     {selected.id} · {formatAdminDate(selected.updatedAtIso)}
                   </dd>
                 </div>
+                {selected.public_id && (
+                  <div className="col-span-2">
+                    <dt className="text-[var(--text-muted)]">Cloudinary Public ID</dt>
+                    <dd className="text-[var(--text)] truncate">{selected.public_id}</dd>
+                  </div>
+                )}
               </dl>
 
               <div className="space-y-3">
@@ -748,8 +816,8 @@ export function MediaLibraryView() {
 
       <ConfirmDialog
         open={demoteOpen}
-        title="Move media back to private vault?"
-        description="This immediately clears the public URL, hides the asset from /visuals, deletes the public copy, and verifies revocation."
+        title="Move media back to private?"
+        description="This immediately clears the public URL and hides the asset from /visuals and all public pages. For Cloudinary uploads, remove the asset in your Cloudinary dashboard if you also want to invalidate its CDN URL."
         confirmLabel="Move to Private"
         busy={busy}
         onCancel={() => setDemoteOpen(false)}

@@ -103,6 +103,8 @@ export interface AdminMediaRecord {
   storageBucketArea: 'private' | 'public';
   storagePath: string;
   publicUrl: string | null;
+  secure_url?: string | null;
+  public_id?: string | null;
   thumbnailPath: string | null;
   mimeType: string;
   byteSize: number;
@@ -256,6 +258,7 @@ export interface AdminTrashedItem {
   updatedAtIso?: string;
   storagePath?: string;
   publicUrl?: string | null;
+  public_id?: string | null;
 }
 
 export interface AdminDashboardSnapshot {

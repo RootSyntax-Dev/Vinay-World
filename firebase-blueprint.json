@@ -117,6 +117,8 @@
         "storageBucketArea": { "type": "string", "enum": ["private", "public"] },
         "storagePath": { "type": "string", "maxLength": 512 },
         "publicUrl": { "type": "string", "maxLength": 2048 },
+        "secure_url": { "type": "string", "maxLength": 2048, "pattern": "^https://[^\\s]+$" },
+        "public_id": { "type": "string", "maxLength": 512 },
         "thumbnailPath": { "type": "string", "maxLength": 512 },
         "mimeType": { "type": "string", "maxLength": 80 },
         "byteSize": { "type": "number" },

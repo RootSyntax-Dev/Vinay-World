@@ -22,7 +22,7 @@ import {
   isValidSlug,
   sanitizeTags,
 } from './validators';
-import { demotePublicToPrivate } from './mediaStorageAdapter';
+import { demoteCloudinaryToPrivate, demotePublicToPrivate } from './mediaStorageAdapter';
 import type {
   AdminCollectionItemRecord,
   AdminCollectionRecord,
@@ -1200,6 +1200,8 @@ function mapMedia(id: string, d: DocumentData): AdminMediaRecord {
     storageBucketArea: d.storageBucketArea === 'public' ? 'public' : 'private',
     storagePath: asString(d.storagePath),
     publicUrl: asOptString(d.publicUrl),
+    secure_url: asOptString(d.secure_url),
+    public_id: asOptString(d.public_id),
     thumbnailPath: asOptString(d.thumbnailPath),
     mimeType: asString(d.mimeType),
     byteSize: asNumber(d.byteSize, 0),
@@ -1236,15 +1238,20 @@ export async function createMediaAssetRecord(params: {
   caption: string;
   altText: string;
   storagePath: string;
+  secure_url?: string | null;
+  public_id?: string | null;
   mimeType: string;
   byteSize: number;
   checksumSha256: string;
   exifGpsStripped: boolean;
   exifSafe?: AdminMediaRecord['exifSafe'];
 }): Promise<void> {
+  const safeSecureUrl = assertOptionalHttps(params.secure_url, 'Cloudinary secure_url');
+  const cleanPublicId = params.public_id?.trim() ? params.public_id.trim().slice(0, 512) : null;
   try {
-    // Rules strictly enforce private zero-token draft on create.
-    await setDoc(doc(db, 'media', params.mediaId), {
+    // Rules strictly enforce private/draft/publicUrl=null on create.
+    // Cloudinary secure_url & public_id are stored separately for owner-only preview & publishing.
+    const docData: Record<string, unknown> = {
       ownerId: params.ownerUid,
       title: params.title.trim().slice(0, 160) || 'Untitled frame',
       mediaType: params.mediaType,
@@ -1264,7 +1271,10 @@ export async function createMediaAssetRecord(params: {
       status: 'active',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (safeSecureUrl !== null) docData.secure_url = safeSecureUrl;
+    if (cleanPublicId !== null) docData.public_id = cleanPublicId;
+    await setDoc(doc(db, 'media', params.mediaId), docData);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `media/${params.mediaId}`);
   }
@@ -1328,10 +1338,25 @@ export async function softDeleteRecord(
   ownerUid: string,
   col: SoftDeletableCollection,
   id: string,
-  mediaInfo?: { storageBucketArea: 'private' | 'public'; storagePath: string; publicUrl: string | null }
+  mediaInfo?: {
+    storageBucketArea: 'private' | 'public';
+    storagePath: string;
+    publicUrl: string | null;
+    public_id?: string | null;
+  }
 ): Promise<void> {
   if (col === 'media' && mediaInfo?.storageBucketArea === 'public') {
-    // Public media MUST revoke public URL and move to private vault when trashed.
+    if (mediaInfo.public_id) {
+      await demoteCloudinaryToPrivate({
+        ownerUid,
+        mediaId: id,
+        publicId: mediaInfo.public_id,
+        targetVisibility: 'private',
+        targetStatus: 'trashed',
+      });
+      return;
+    }
+    // Legacy Firebase Storage media revokes public URL and moves to private vault when trashed.
     await demotePublicToPrivate({
       ownerUid,
       mediaId: id,
@@ -1417,6 +1442,10 @@ export async function permanentlyDeleteRecord(
   const failedPaths: string[] = [];
 
   for (const path of storagePaths.filter(Boolean)) {
+    // Cloudinary assets cannot be deleted with an unsigned client preset; remove Firestore record cleanly.
+    if (path.startsWith('cloudinary:') || path.startsWith('public/cloudinary/')) {
+      continue;
+    }
     try {
       await deleteObject(ref(storage, path));
     } catch {
@@ -1615,7 +1644,16 @@ export async function fetchAllTrashedItems(): Promise<AdminTrashedItem[]> {
   const out: AdminTrashedItem[] = [];
   const push = (
     col: SoftDeletableCollection,
-    items: Array<{ id: string; title: string; status: RecordStatus; trashedAtIso?: string; updatedAtIso?: string; storagePath?: string; publicUrl?: string | null }>
+    items: Array<{
+      id: string;
+      title: string;
+      status: RecordStatus;
+      trashedAtIso?: string;
+      updatedAtIso?: string;
+      storagePath?: string;
+      publicUrl?: string | null;
+      public_id?: string | null;
+    }>
   ) => {
     for (const item of items) {
       if (item.status !== 'trashed') continue;
@@ -1627,6 +1665,7 @@ export async function fetchAllTrashedItems(): Promise<AdminTrashedItem[]> {
         updatedAtIso: item.updatedAtIso,
         storagePath: item.storagePath,
         publicUrl: item.publicUrl,
+        public_id: item.public_id,
       });
     }
   };

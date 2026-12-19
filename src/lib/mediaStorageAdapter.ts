@@ -361,3 +361,126 @@ export async function verifyPublicUrlRevoked(url: string): Promise<{
     return { revoked: false, status: null };
   }
 }
+
+/**
+ * Publishes a Cloudinary-hosted media asset after independent server-side EXIF GPS verification
+ * for images. Keeps secure_url and public_id stored alongside publicUrl for compatibility with
+ * all existing Firestore rules and public pages.
+ */
+export async function promoteCloudinaryToPublic(params: {
+  mediaId: string;
+  secureUrl: string;
+  publicId: string;
+  mediaType: 'image' | 'video';
+}): Promise<TransitionResult> {
+  if (!isValidId(params.mediaId)) {
+    throw new Error('Invalid media ID.');
+  }
+  if (!params.secureUrl.startsWith('https://')) {
+    throw new Error('A valid HTTPS Cloudinary secure_url is required.');
+  }
+  if (!params.publicId.trim() || params.publicId.length > 512) {
+    throw new Error('A valid Cloudinary public_id is required.');
+  }
+
+  let exifGpsVerified = false;
+  let checksumSha256 = '';
+
+  if (params.mediaType === 'image') {
+    let sourceBlob: Blob;
+    try {
+      const res = await fetch(params.secureUrl, { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      sourceBlob = await res.blob();
+    } catch (error) {
+      throw new Error(
+        `Publish blocked (fail-closed): Unable to fetch image from Cloudinary for EXIF verification (${
+          error instanceof Error ? error.message : 'network error'
+        }).`
+      );
+    }
+
+    const mime = (sourceBlob.type || 'image/jpeg').split(';')[0].trim().toLowerCase();
+    const verification = await verifyExifGpsOnServer(sourceBlob, mime);
+    if (!verification.verified || !verification.gpsFree) {
+      throw new Error(
+        `Publish blocked (fail-closed): EXIF GPS verification failed (${verification.reason}).`
+      );
+    }
+    exifGpsVerified = true;
+    checksumSha256 = await computeSha256Hex(sourceBlob);
+  }
+
+  const publicPath = `public/cloudinary/${params.publicId}`;
+  const docPath = `media/${params.mediaId}`;
+  const updatePayload: Record<string, unknown> = {
+    storageBucketArea: 'public',
+    storagePath: publicPath,
+    publicUrl: params.secureUrl,
+    secure_url: params.secureUrl,
+    public_id: params.publicId,
+    exifGpsVerified,
+    visibility: 'published',
+    status: 'active',
+    publishedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (checksumSha256) {
+    updatePayload.checksumSha256 = checksumSha256;
+  }
+
+  try {
+    await updateDoc(doc(db, 'media', params.mediaId), updatePayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+
+  return {
+    storagePath: publicPath,
+    publicUrl: params.secureUrl,
+    exifGpsVerified,
+    checksumSha256,
+  };
+}
+
+/**
+ * Demotes a Cloudinary-hosted media asset back to private/draft/trashed in Firestore:
+ * Clears publicUrl = null and sets storageBucketArea = 'private' so it immediately disappears
+ * from all public pages and satisfies Firestore rules. Retains secure_url and public_id on the
+ * owner-only document so the Admin Media Library can still preview it directly.
+ */
+export async function demoteCloudinaryToPrivate(params: {
+  ownerUid: string;
+  mediaId: string;
+  publicId: string;
+  targetVisibility?: 'private' | 'draft';
+  targetStatus?: 'active' | 'trashed';
+}): Promise<{ privatePath: string }> {
+  if (!isValidId(params.ownerUid) || !isValidId(params.mediaId)) {
+    throw new Error('Invalid owner UID or media ID.');
+  }
+
+  const safeId = params.publicId.trim() || params.mediaId;
+  const privatePath = `private/${params.ownerUid}/${safeId}`.slice(0, 512);
+  const nextStatus = params.targetStatus ?? 'active';
+  const nextVisibility = params.targetVisibility ?? 'private';
+
+  try {
+    await updateDoc(doc(db, 'media', params.mediaId), {
+      storageBucketArea: 'private',
+      storagePath: privatePath,
+      publicUrl: null,
+      visibility: nextVisibility,
+      status: nextStatus,
+      trashedAt: nextStatus === 'trashed' ? serverTimestamp() : null,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `media/${params.mediaId}`);
+  }
+
+  return { privatePath };
+}
+

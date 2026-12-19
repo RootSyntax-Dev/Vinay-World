@@ -254,6 +254,8 @@ export async function exportMediaManifest(ownerUid: string): Promise<number> {
       storageBucketArea: m.storageBucketArea,
       storagePath: m.storagePath,
       publicUrl: m.storageBucketArea === 'public' ? m.publicUrl : null,
+      secure_url: m.storageBucketArea === 'public' ? (m.secure_url ?? null) : null,
+      public_id: m.public_id ?? null,
       exifGpsStripped: m.exifGpsStripped,
       exifGpsVerified: m.exifGpsVerified,
       visibility: m.visibility,
