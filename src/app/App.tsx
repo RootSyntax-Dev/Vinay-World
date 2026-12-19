@@ -7,17 +7,18 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { HomePage } from '@/features/home/HomePage';
+import { AboutPage } from '@/features/about/AboutPage';
+import { VisualsPage } from '@/features/visuals/VisualsPage';
+import { TravelsPage } from '@/features/travels/TravelsPage';
+import { TravelDetailPage } from '@/features/travels/TravelDetailPage';
+import { CulturePage } from '@/features/culture/CulturePage';
+import { JournalPage } from '@/features/journal/JournalPage';
+import { JournalDetailPage } from '@/features/journal/JournalDetailPage';
+import { CollectionsPage } from '@/features/collections/CollectionsPage';
+import { CollectionDetailPage } from '@/features/collections/CollectionDetailPage';
+import { SocialsPage } from '@/features/socials/SocialsPage';
 import { AdminAuthGate } from '@/features/admin/AdminAuthGate';
-import {
-  AboutPage,
-  CollectionsPage,
-  CulturePage,
-  JournalPage,
-  NotFoundPage,
-  SocialsPage,
-  TravelsPage,
-  VisualsPage,
-} from '@/features/sections/SectionShellPages';
+import { NotFoundPage } from '@/features/sections/NotFoundPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -43,9 +44,12 @@ export function App() {
                     <Route path="/about" element={<AboutPage />} />
                     <Route path="/visuals" element={<VisualsPage />} />
                     <Route path="/travels" element={<TravelsPage />} />
+                    <Route path="/travels/:slug" element={<TravelDetailPage />} />
                     <Route path="/culture" element={<CulturePage />} />
                     <Route path="/journal" element={<JournalPage />} />
+                    <Route path="/journal/:slug" element={<JournalDetailPage />} />
                     <Route path="/collections" element={<CollectionsPage />} />
+                    <Route path="/collections/:slug" element={<CollectionDetailPage />} />
                     <Route path="/socials" element={<SocialsPage />} />
                     <Route path="/admin/*" element={<AdminAuthGate />} />
                     <Route path="*" element={<NotFoundPage />} />
@@ -60,4 +64,5 @@ export function App() {
     </ErrorBoundary>
   );
 }
+
 export default App;

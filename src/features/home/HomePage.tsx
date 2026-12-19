@@ -1,390 +1,558 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { contentAdapter } from '@/lib/contentAdapter';
-import { SocialIntegrationMode } from '@/types/content';
-import { EditorialCard } from '@/components/EditorialCard';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import heroBackdrop from '@/assets/images/hero_alpine_dusk_1797660017556.jpg';
+import { fetchHomePayload, formatEditorialDate } from '@/lib/publicRepository';
+import { useAsyncData } from '@/lib/useAsyncData';
 import {
   CinematicFrame,
   EDITORIAL_EASE,
   EditorialReveal,
-  FigureCaption,
   MetadataLine,
   SectionHeader,
 } from '@/components/EditorialPrimitives';
+import { EditorialLinkButton } from '@/components/EditorialButton';
+import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
+import { EditorialEmptyState, SocialPlatformIcon } from '@/components/PublicPagePrimitives';
+import { VisualLightbox, type LightboxMediaItem } from '@/components/VisualLightbox';
+import type { PublicMedia } from '@/types/publicData';
+
+function toLightboxItem(media: PublicMedia): LightboxMediaItem {
+  return {
+    id: media.id,
+    title: media.title,
+    mediaType: media.mediaType,
+    src: media.publicUrl,
+    alt: media.altText,
+    caption: media.caption,
+    series: media.series,
+    dateLabel: formatEditorialDate(media.publishedAtIso),
+    safeExif: media.exifSafe,
+  };
+}
 
 export function HomePage() {
-  const spread = contentAdapter.getHomeSpread();
-  const socials = contentAdapter.getSocialDirectory();
+  const { data, loading, error, retry } = useAsyncData(fetchHomePayload, []);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const lightboxItems = useMemo(
+    () => (data?.featuredMedia ?? []).map(toLightboxItem),
+    [data?.featuredMedia]
+  );
+
+  if (loading) {
+    return <EditorialLoadingState label="Loading Vinay.World archive" rows={3} />;
+  }
+
+  if (error || !data) {
+    return (
+      <EditorialErrorState
+        title="Archive unavailable"
+        description={error ?? 'Unable to load published entries right now.'}
+        onRetry={retry}
+      />
+    );
+  }
+
   const {
-    currently,
-    hero,
-    featuredTravel,
-    featuredVisual,
-    featuredCulture,
+    siteConfig,
+    featuredPosts,
+    featuredMedia,
+    featuredTravels,
     recentJournal,
-    collectionsPreview,
-  } = spread;
+    cultureRotation,
+    collections,
+    socials,
+  } = data;
+
+  const siteTitle = siteConfig?.siteTitle?.trim() || 'Vinay.World';
+  const tagline =
+    siteConfig?.tagline?.trim() ||
+    'A personal digital universe and living archive for photography, travel chapters, essays, and curated culture.';
+
+  const currently = siteConfig?.currently;
+  const currentlyItems = [
+    currently?.listening ? { label: 'Listening', value: currently.listening } : null,
+    currently?.watching ? { label: 'Watching', value: currently.watching } : null,
+    currently?.reading ? { label: 'Reading', value: currently.reading } : null,
+    currently?.mood ? { label: 'State', value: currently.mood } : null,
+    currently?.location.visible && currently.location.label
+      ? { label: 'Region', value: currently.location.label }
+      : null,
+  ].filter((item): item is { label: string; value: string } => item !== null);
+
+  const heroImageUrl =
+    featuredTravels[0]?.coverPublicUrl ||
+    featuredMedia.find((m) => m.mediaType === 'image')?.publicUrl ||
+    heroBackdrop;
+
+  const hasAnyArchive =
+    featuredPosts.length > 0 ||
+    featuredMedia.length > 0 ||
+    featuredTravels.length > 0 ||
+    recentJournal.length > 0 ||
+    cultureRotation.length > 0 ||
+    collections.length > 0;
 
   return (
     <div className="w-full">
-      {/* 1. Full-Bleed Cinematic Hero */}
-      <section className="relative w-full min-h-[72vh] md:min-h-[82vh] flex items-end overflow-hidden bg-[#070709]">
-        <motion.img
-          src={hero.imageUrl}
-          alt={hero.alt}
-          referrerPolicy="no-referrer"
-          initial={{ scale: 1.04 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 1.1, ease: EDITORIAL_EASE }}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#070709]/92 via-[#070709]/45 to-[#070709]/25"
-        />
-
-        <div className="relative z-10 w-full max-w-[1360px] mx-auto px-6 md:px-10 pb-12 md:pb-16 pt-28">
-          <div className="max-w-3xl space-y-5">
-            <p className="font-mono text-[11px] tracking-[0.1em] text-[#d9a441] tabular-nums">
-              {hero.eyebrow}
-            </p>
-            <h1
-              className="font-display font-medium tracking-[-0.03em] leading-[0.95] text-[#f3f1ec]"
-              style={{ fontSize: 'clamp(3.25rem, 8.5vw, 7rem)' }}
-            >
-              {hero.title}
-            </h1>
-            <p className="text-base md:text-lg leading-relaxed text-[#d7d3cb] max-w-xl">
-              {hero.subtitle}
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-6">
-              <Link
-                to={hero.ctaTo}
-                className="inline-flex items-center gap-2.5 px-6 py-3 text-sm font-medium bg-[#f3f1ec] text-[#070709] hover:bg-[#d9a441] hover:text-[#070709] transition-colors duration-200 whitespace-nowrap"
-              >
-                <span>{hero.ctaLabel}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/travels"
-                className="editorial-link text-sm text-[#e5e2dc] hover:text-white transition-colors whitespace-nowrap"
-              >
-                Read travel chapters
-              </Link>
-            </div>
-          </div>
-          <p className="mt-10 font-mono text-[11px] text-white/55">{hero.caption}</p>
-        </div>
-      </section>
-
-      {/* 2. "Currently" Editorial Snapshot Strip (Location hidden unless explicitly enabled) */}
-      <section className="border-b border-[var(--border)] bg-[var(--bg-subtle)]">
-        <div className="max-w-[1360px] mx-auto px-6 md:px-10 py-6">
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 items-start">
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)]">
-                Listening
-              </p>
-              <p className="text-sm text-[var(--text)] truncate">{currently.listening}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)]">
-                Watching
-              </p>
-              <p className="text-sm text-[var(--text)] truncate">{currently.watching}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)]">
-                Reading
-              </p>
-              <p className="text-sm text-[var(--text)] truncate">{currently.reading}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)]">
-                {currently.location.visible && currently.location.label ? 'Region' : 'Mood'}
-              </p>
-              <p className="text-sm text-[var(--text)] truncate">
-                {currently.location.visible && currently.location.label
-                  ? currently.location.label
-                  : currently.mood}
-              </p>
-            </div>
-            <div className="col-span-2 lg:col-span-1 flex lg:justify-end items-center lg:pt-0.5">
-              <ThemeToggle />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Personal Introduction (Strictly Placeholder Copy) */}
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-24">
-        <EditorialReveal>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start pb-16 border-b border-[var(--border)]">
-            <div className="lg:col-span-4 space-y-2">
-              <p className="font-mono text-[11px] tracking-[0.08em] text-[var(--text-muted)]">
-                00. Introduction
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
-                A Living Personal Archive
-              </h2>
-            </div>
-            <div className="lg:col-span-8 space-y-5 max-w-2xl">
-              <p className="text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)]">
-                [Placeholder introduction] — Vinay.World gathers travel memories, photography,
-                soundtracks, daily notes, and curated collections in a calm editorial space built to
-                outlast fleeting feeds.
-              </p>
-              <div className="flex flex-wrap items-center gap-6">
-                <Link
-                  to="/about"
-                  className="editorial-link text-sm text-[var(--text)] hover:text-[var(--accent)] transition-colors"
-                >
-                  Read the full introduction
-                </Link>
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                  Personal copy added privately in Phase 4
-                </span>
-              </div>
-            </div>
-          </div>
-        </EditorialReveal>
-      </section>
-
-      {/* 4. Asymmetric Curated Spread: Travel Highlights, Featured Visuals & Culture */}
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-24">
-        <EditorialReveal>
-          <SectionHeader
-            indexLabel="01. Selected Spread"
-            title="Travels & Featured Visuals"
-            action={
-              <Link
-                to="/travels"
-                className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)]"
-              >
-                All travel chapters
-              </Link>
-            }
+      {/* Cinematic full-bleed hero */}
+      <section className="relative w-full min-h-[78vh] max-h-[860px] flex items-end overflow-hidden bg-[#070709] text-[#f3f1ec]">
+        <div className="absolute inset-0">
+          <img
+            src={heroImageUrl}
+            alt={`${siteTitle} hero plate`}
+            loading="eager"
+            decoding="sync"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center opacity-70"
           />
-        </EditorialReveal>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#070709] via-[#070709]/45 to-[#070709]/25"
+          />
+        </div>
 
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          {/* Lead Feature: Travel Highlight */}
-          <EditorialReveal className="lg:col-span-7 group">
-            <Link to="/travels" className="block">
-              <figure>
-                <CinematicFrame
-                  src={featuredTravel.coverUrl}
-                  alt={featuredTravel.alt}
-                  aspectClass="aspect-[4/5] sm:aspect-[3/4] lg:aspect-[4/5]"
-                  imgClassName="group-hover:scale-[1.025]"
-                />
-                <FigureCaption
-                  text={`${featuredTravel.indexLabel} — ${featuredTravel.title}`}
-                />
-              </figure>
-              <div className="mt-5 space-y-3 max-w-xl">
-                <MetadataLine
-                  items={[
-                    featuredTravel.indexLabel,
-                    featuredTravel.regionLabel,
-                    featuredTravel.year,
-                    featuredTravel.durationLabel,
-                  ]}
-                />
-                <h3 className="font-display text-3xl sm:text-4xl font-medium leading-tight tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                  {featuredTravel.title}
-                </h3>
-                <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                  {featuredTravel.excerpt}
-                </p>
-              </div>
-            </Link>
-          </EditorialReveal>
-
-          {/* Secondary Stack: Featured Visual + Culture Rotation */}
-          <div className="lg:col-span-5 flex flex-col gap-12 lg:pt-12">
-            <EditorialReveal delay={0.08}>
-              <EditorialCard
+        <div className="relative z-10 w-full max-w-[1360px] mx-auto px-6 md:px-10 pt-24 pb-16 md:pb-20">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
+            className="max-w-4xl space-y-6"
+          >
+            <MetadataLine
+              className="!text-neutral-300"
+              items={[
+                'Personal Archive',
+                currently?.location.visible && currently.location.label
+                  ? currently.location.label
+                  : undefined,
+                currently?.updatedAt ? `Updated ${formatEditorialDate(currently.updatedAt)}` : undefined,
+              ]}
+            />
+            <h1
+              className="font-display font-medium tracking-[-0.03em] leading-[0.96] text-[#f3f1ec]"
+              style={{ fontSize: 'clamp(3.25rem, 8vw, 6.75rem)' }}
+            >
+              {siteTitle}
+            </h1>
+            <p className="text-base sm:text-lg leading-relaxed text-neutral-300 max-w-2xl">
+              {tagline}
+            </p>
+            <div className="pt-2 flex flex-wrap items-center gap-4">
+              <EditorialLinkButton
                 to="/visuals"
-                imageUrl={featuredVisual.imageUrl}
-                imageAlt={featuredVisual.alt}
-                aspectClass="aspect-[4/3]"
-                meta={['Visual Archive', featuredVisual.series, featuredVisual.dateLabel]}
-                title={featuredVisual.title}
-                description={featuredVisual.caption}
-              />
-            </EditorialReveal>
-
-            <div className="border-t border-[var(--border)] pt-10">
-              <EditorialReveal delay={0.14} className="group">
-                <Link to="/culture" className="grid grid-cols-12 gap-5 items-center">
-                  <div className="col-span-5">
-                    {featuredCulture.coverUrl && (
-                      <CinematicFrame
-                        src={featuredCulture.coverUrl}
-                        alt={featuredCulture.alt ?? featuredCulture.title}
-                        aspectClass="aspect-square"
-                        imgClassName="group-hover:scale-[1.04]"
-                      />
-                    )}
-                  </div>
-                  <div className="col-span-7 space-y-2">
-                    <MetadataLine items={[featuredCulture.type, 'In Rotation']} />
-                    <h3 className="font-display text-2xl font-medium leading-snug text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                      {featuredCulture.title}
-                    </h3>
-                    <p className="text-xs leading-relaxed text-[var(--text-secondary)] line-clamp-3">
-                      {featuredCulture.reflection}
-                    </p>
-                  </div>
-                </Link>
-              </EditorialReveal>
+                className="!bg-[#f3f1ec] !text-[#070709] hover:!bg-[#d9a86c] hover:!text-[#070709]"
+              >
+                Explore Visuals
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </EditorialLinkButton>
+              <EditorialLinkButton
+                to="/travels"
+                variant="secondary"
+                className="!border-white/30 !text-[#f3f1ec] hover:!border-[#d9a86c] hover:!text-[#d9a86c]"
+              >
+                Read Travels
+              </EditorialLinkButton>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* 5. Featured Memories & Journal Dispatches */}
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 pt-24 md:pt-28">
-        <EditorialReveal>
+      {/* Manually curated Currently strip (location shown only when explicitly enabled) */}
+      {currentlyItems.length > 0 && (
+        <section
+          aria-label="Currently"
+          className="border-b border-[var(--border)] bg-[var(--bg-subtle)]"
+        >
+          <div className="max-w-[1360px] mx-auto px-6 md:px-10 py-8">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
+              {currentlyItems.map((item) => (
+                <div key={item.label} className="space-y-1">
+                  <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
+                    {item.label}
+                  </p>
+                  <p className="text-sm font-medium text-[var(--text)] leading-snug">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Calm onboarding empty state if no content is published yet */}
+      {!hasAnyArchive && (
+        <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20">
+          <EditorialEmptyState
+            label="Living Archive"
+            title="Published chapters appear here"
+            description="No public entries have been published yet. Every story, photograph, travel note, and collection starts private by default and appears here only after explicit owner approval."
+            actionLabel="Browse About"
+            actionTo="/about"
+          />
+        </section>
+      )}
+
+      {/* Featured Personal Stories */}
+      {featuredPosts.length > 0 && (
+        <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="02. Featured Memories"
-            title="Notes From Everyday Life"
+            indexLabel="01"
+            title="Featured Stories"
             action={
               <Link
                 to="/journal"
-                className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)]"
+                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
               >
-                Open journal
+                All journal notes
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             }
           />
-        </EditorialReveal>
-
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          <EditorialReveal className="lg:col-span-5">
-            {spread.featuredJournal.coverUrl && (
-              <figure>
-                <CinematicFrame
-                  src={spread.featuredJournal.coverUrl}
-                  alt={spread.featuredJournal.alt ?? spread.featuredJournal.title}
-                  aspectClass="aspect-[4/3]"
-                />
-                <FigureCaption text="Placeholder study for the Journal & Memories section." />
-              </figure>
-            )}
-          </EditorialReveal>
-
-          <div className="lg:col-span-7 divide-y divide-[var(--border)] border-b border-[var(--border)]">
-            {recentJournal.map((entry, idx) => (
-              <EditorialReveal key={entry.id} delay={idx * 0.05}>
-                <Link
-                  to="/journal"
-                  className="group py-7 first:pt-0 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
-                >
-                  <div className="space-y-2 max-w-xl">
-                    <MetadataLine items={[entry.category, entry.dateLabel, entry.readTime]} />
-                    <h3 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.015em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                      {entry.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                      {entry.excerpt}
-                    </p>
-                  </div>
-                  <ArrowRight
-                    className="w-4 h-4 mt-1 text-[var(--text-muted)] group-hover:text-[var(--accent)] group-hover:translate-x-1 transition-all shrink-0"
-                    aria-hidden="true"
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-12 gap-10">
+            {featuredPosts.map((post, idx) => (
+              <article
+                key={post.id}
+                className={`space-y-4 ${
+                  idx === 0 && featuredPosts.length > 1 ? 'md:col-span-7' : 'md:col-span-5'
+                }`}
+              >
+                {post.coverPublicUrl && (
+                  <CinematicFrame
+                    src={post.coverPublicUrl}
+                    alt={post.title}
+                    aspectClass={idx === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'}
                   />
-                </Link>
-              </EditorialReveal>
+                )}
+                <MetadataLine
+                  items={[formatEditorialDate(post.publishedAtIso), ...post.tags.slice(0, 2)]}
+                />
+                <h3
+                  className={`font-display font-medium tracking-[-0.02em] text-[var(--text)] leading-[1.12] ${
+                    idx === 0 ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'
+                  }`}
+                >
+                  {post.title}
+                </h3>
+                {post.summary && (
+                  <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl">
+                    {post.summary}
+                  </p>
+                )}
+              </article>
             ))}
           </div>
-        </div>
-      </section>
+        </EditorialReveal>
+      )}
 
-      {/* 6. Personal Collections Gateway */}
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 pt-24 md:pt-28">
-        <EditorialReveal>
+      {/* Travel Highlights */}
+      {featuredTravels.length > 0 && (
+        <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="03. Curated Shelves"
-            title="Collections & Archives"
+            indexLabel="02"
+            title="Travel Highlights"
             action={
               <Link
-                to="/collections"
-                className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)]"
+                to="/travels"
+                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
               >
-                View all shelves
+                All chapters
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             }
           />
-        </EditorialReveal>
-
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-10">
-          {collectionsPreview.map((col, idx) => (
-            <EditorialReveal key={col.id} delay={idx * 0.06}>
-              <EditorialCard
-                to="/collections"
-                imageUrl={col.coverUrl}
-                imageAlt={col.alt ?? col.title}
-                aspectClass="aspect-[4/3]"
-                meta={[col.indexLabel, col.itemCountLabel]}
-                title={col.title}
-                description={col.description}
-              />
-            </EditorialReveal>
-          ))}
-        </div>
-      </section>
-
-      {/* 7. Social Presence Preview (Extensible Directory — Zero Fake Feeds) */}
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 pt-24 md:pt-28">
-        <EditorialReveal>
-          <SectionHeader
-            indexLabel="04. Elsewhere Online"
-            title="Social Presence"
-            action={
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+            {featuredTravels.map((travel) => (
               <Link
-                to="/socials"
-                className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)]"
+                key={travel.id}
+                to={`/travels/${encodeURIComponent(travel.slug)}`}
+                className="group block space-y-4"
               >
-                Open directory
-              </Link>
-            }
-          />
-        </EditorialReveal>
-
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10">
-          {socials.map((entry) => (
-            <a
-              key={entry.id}
-              href={entry.profileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group py-6 border-b border-[var(--border)] flex items-center justify-between gap-4"
-            >
-              <div className="space-y-1">
-                <p className="font-display text-2xl font-medium text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                  {entry.displayName}
-                </p>
+                {travel.coverPublicUrl ? (
+                  <CinematicFrame
+                    src={travel.coverPublicUrl}
+                    alt={travel.title}
+                    aspectClass="aspect-[4/5]"
+                    imgClassName="group-hover:scale-[1.03]"
+                  />
+                ) : (
+                  <div className="aspect-[4/5] bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-end p-6">
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {travel.year || 'Travel chapter'}
+                    </span>
+                  </div>
+                )}
                 <MetadataLine
-                  items={[
-                    entry.handle,
-                    entry.integrationMode === SocialIntegrationMode.OfficialEmbed
-                      ? 'Embed ready'
-                      : 'Link only',
-                  ]}
+                  items={[travel.regionLabel, travel.countryLabel, travel.year]}
                 />
+                <h3 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                  {travel.title}
+                </h3>
+                {travel.summary && (
+                  <p className="text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-3">
+                    {travel.summary}
+                  </p>
+                )}
+              </Link>
+            ))}
+          </div>
+        </EditorialReveal>
+      )}
+
+      {/* Featured Visuals */}
+      {featuredMedia.length > 0 && (
+        <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
+          <SectionHeader
+            indexLabel="03"
+            title="Featured Visuals"
+            action={
+              <Link
+                to="/visuals"
+                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+              >
+                Full gallery
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featuredMedia.map((media, idx) => (
+              <button
+                key={media.id}
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                className="group text-left space-y-3 cursor-pointer"
+              >
+                <div className="relative overflow-hidden bg-[var(--surface)] aspect-[4/3]">
+                  {media.mediaType === 'video' ? (
+                    <>
+                      <video
+                        src={media.publicUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
+                        <Play className="w-8 h-8" aria-hidden="true" />
+                      </span>
+                    </>
+                  ) : (
+                    <img
+                      src={media.publicUrl}
+                      alt={media.altText}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                    />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <MetadataLine items={[media.series, formatEditorialDate(media.publishedAtIso)]} />
+                  <p className="font-display text-xl text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                    {media.title}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </EditorialReveal>
+      )}
+
+      {/* Latest Journal & Culture Rotation split */}
+      {(recentJournal.length > 0 || cultureRotation.length > 0) && (
+        <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-14">
+            {recentJournal.length > 0 && (
+              <div className="lg:col-span-7">
+                <SectionHeader
+                  indexLabel="04"
+                  title="Latest Journal"
+                  action={
+                    <Link
+                      to="/journal"
+                      className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                    >
+                      Open index
+                    </Link>
+                  }
+                />
+                <ul className="divide-y divide-[var(--border)]">
+                  {recentJournal.map((entry) => (
+                    <li key={entry.id}>
+                      <Link
+                        to={`/journal/${encodeURIComponent(entry.slug)}`}
+                        className="group block py-6 space-y-2"
+                      >
+                        <MetadataLine
+                          items={[entry.category, formatEditorialDate(entry.publishedAtIso)]}
+                        />
+                        <h3 className="font-display text-2xl sm:text-3xl font-medium text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                          {entry.title}
+                        </h3>
+                        {entry.excerpt && (
+                          <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-xl">
+                            {entry.excerpt}
+                          </p>
+                        )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ArrowUpRight
-                className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors shrink-0"
-                aria-hidden="true"
-              />
-            </a>
-          ))}
-        </div>
-      </section>
+            )}
+
+            {cultureRotation.length > 0 && (
+              <div className={recentJournal.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'}>
+                <SectionHeader
+                  indexLabel="05"
+                  title="In Rotation"
+                  action={
+                    <Link
+                      to="/culture"
+                      className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                    >
+                      Culture log
+                    </Link>
+                  }
+                />
+                <ul className="divide-y divide-[var(--border)]">
+                  {cultureRotation.map((item) => (
+                    <li key={item.id} className="py-5 space-y-1.5">
+                      <MetadataLine items={[item.type, item.year]} />
+                      <div className="flex items-baseline justify-between gap-4">
+                        <h3 className="font-display text-2xl font-medium text-[var(--text)]">
+                          {item.title}
+                        </h3>
+                        {item.externalUrl && (
+                          <a
+                            href={item.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open ${item.title}`}
+                            className="text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors shrink-0"
+                          >
+                            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                      {item.creator && (
+                        <p className="text-xs text-[var(--text-secondary)]">{item.creator}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </EditorialReveal>
+      )}
+
+      {/* Collections Preview */}
+      {collections.length > 0 && (
+        <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
+          <SectionHeader
+            indexLabel="06"
+            title="Collections"
+            action={
+              <Link
+                to="/collections"
+                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+              >
+                All shelves
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+            {collections.map((shelf) => (
+              <Link
+                key={shelf.id}
+                to={`/collections/${encodeURIComponent(shelf.slug)}`}
+                className="group block border-t border-[var(--border)] pt-6 space-y-3"
+              >
+                <h3 className="font-display text-3xl font-medium text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                  {shelf.title}
+                </h3>
+                {shelf.description && (
+                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {shelf.description}
+                  </p>
+                )}
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-1">
+                  Open shelf
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </EditorialReveal>
+      )}
+
+      {/* Socials Directory Preview */}
+      <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
+        <SectionHeader
+          indexLabel="07"
+          title="Elsewhere"
+          action={
+            <Link
+              to="/socials"
+              className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+            >
+              Open directory
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          }
+        />
+        {socials.length > 0 ? (
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-2">
+            {socials.slice(0, 8).map((social) => (
+              <a
+                key={social.id}
+                href={social.profileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center justify-between gap-4 py-5 border-b border-[var(--border)] hover:border-[var(--accent)] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <SocialPlatformIcon
+                    platformKey={social.platformKey}
+                    className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text)] truncate">
+                      {social.displayName}
+                    </p>
+                    {social.handle && (
+                      <p className="font-mono text-[11px] text-[var(--text-muted)] truncate">
+                        {social.handle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <ArrowUpRight
+                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0"
+                  aria-hidden="true"
+                />
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-8 text-sm text-[var(--text-secondary)]">
+            Official profile links appear here once added and enabled in the directory.
+          </p>
+        )}
+      </EditorialReveal>
+
+      <VisualLightbox
+        items={lightboxItems}
+        activeIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onNavigate={setLightboxIndex}
+      />
     </div>
   );
 }

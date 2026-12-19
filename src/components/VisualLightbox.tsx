@@ -1,24 +1,42 @@
-import { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { EditorialVisual } from '@/types/content';
 import { EDITORIAL_EASE, MetadataLine } from './EditorialPrimitives';
 
+export interface LightboxMediaItem {
+  id: string;
+  title: string;
+  mediaType?: 'image' | 'video';
+  src: string;
+  alt: string;
+  caption?: string;
+  series?: string;
+  dateLabel?: string | null;
+  safeExif?: {
+    camera?: string;
+    lens?: string;
+    focalLength?: string;
+    aperture?: string;
+    iso?: string;
+  };
+}
+
 interface VisualLightboxProps {
-  visuals: EditorialVisual[];
+  items: LightboxMediaItem[];
   activeIndex: number | null;
   onClose: () => void;
   onNavigate: (nextIndex: number) => void;
 }
 
 export function VisualLightbox({
-  visuals,
+  items,
   activeIndex,
   onClose,
   onNavigate,
 }: VisualLightboxProps) {
-  const isOpen = activeIndex !== null && visuals[activeIndex] !== undefined;
-  const active = isOpen && activeIndex !== null ? visuals[activeIndex] : null;
+  const isOpen = activeIndex !== null && items[activeIndex] !== undefined;
+  const active = isOpen && activeIndex !== null ? items[activeIndex] : null;
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isOpen || activeIndex === null) return;
@@ -26,10 +44,10 @@ export function VisualLightbox({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') {
-        onNavigate((activeIndex + 1) % visuals.length);
+        onNavigate((activeIndex + 1) % items.length);
       }
       if (e.key === 'ArrowLeft') {
-        onNavigate((activeIndex - 1 + visuals.length) % visuals.length);
+        onNavigate((activeIndex - 1 + items.length) % items.length);
       }
     };
 
@@ -41,7 +59,24 @@ export function VisualLightbox({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKey);
     };
-  }, [isOpen, activeIndex, visuals.length, onClose, onNavigate]);
+  }, [isOpen, activeIndex, items.length, onClose, onNavigate]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || activeIndex === null || items.length < 2) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 48) return;
+    if (delta < 0) {
+      onNavigate((activeIndex + 1) % items.length);
+    } else {
+      onNavigate((activeIndex - 1 + items.length) % items.length);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -54,13 +89,15 @@ export function VisualLightbox({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           className="fixed inset-0 z-50 bg-black/95 text-[#f3f1ec] flex flex-col justify-between p-4 sm:p-8"
         >
           <div className="flex items-center justify-between gap-4">
             <MetadataLine
               className="!text-neutral-400"
               items={[
-                `${String(activeIndex + 1).padStart(2, '0')} / ${String(visuals.length).padStart(2, '0')}`,
+                `${String(activeIndex + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}`,
                 active.series,
                 active.dateLabel,
               ]}
@@ -76,40 +113,54 @@ export function VisualLightbox({
           </div>
 
           <div className="relative flex-1 min-h-0 flex items-center justify-center my-4">
-            <button
-              type="button"
-              aria-label="Previous image"
-              onClick={() => onNavigate((activeIndex - 1 + visuals.length) % visuals.length)}
-              className="hidden sm:inline-flex items-center justify-center w-12 h-12 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 mr-4"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
+            {items.length > 1 && (
+              <button
+                type="button"
+                aria-label="Previous media"
+                onClick={() => onNavigate((activeIndex - 1 + items.length) % items.length)}
+                className="hidden sm:inline-flex items-center justify-center w-12 h-12 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 mr-4"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            )}
 
-            <motion.img
-              key={active.id}
-              src={active.imageUrl}
-              alt={active.alt}
-              referrerPolicy="no-referrer"
-              initial={{ opacity: 0, scale: 0.985 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
-              className="max-h-full max-w-full object-contain select-none"
-            />
+            {active.mediaType === 'video' ? (
+              <video
+                key={active.id}
+                src={active.src}
+                controls
+                playsInline
+                className="max-h-full max-w-full bg-black"
+              />
+            ) : (
+              <motion.img
+                key={active.id}
+                src={active.src}
+                alt={active.alt}
+                referrerPolicy="no-referrer"
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                className="max-h-full max-w-full object-contain select-none"
+              />
+            )}
 
-            <button
-              type="button"
-              aria-label="Next image"
-              onClick={() => onNavigate((activeIndex + 1) % visuals.length)}
-              className="hidden sm:inline-flex items-center justify-center w-12 h-12 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 ml-4"
-            >
-              <ChevronRight className="w-6 h-6" />
-            </button>
+            {items.length > 1 && (
+              <button
+                type="button"
+                aria-label="Next media"
+                onClick={() => onNavigate((activeIndex + 1) % items.length)}
+                className="hidden sm:inline-flex items-center justify-center w-12 h-12 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0 ml-4"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
           </div>
 
           <div className="max-w-3xl mx-auto w-full border-t border-white/15 pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1">
               <h3 className="font-display text-2xl font-medium">{active.title}</h3>
-              <p className="text-xs text-neutral-400">{active.caption}</p>
+              {active.caption && <p className="text-xs text-neutral-400">{active.caption}</p>}
             </div>
             {active.safeExif && (
               <MetadataLine
@@ -118,7 +169,8 @@ export function VisualLightbox({
                   active.safeExif.camera,
                   active.safeExif.focalLength,
                   active.safeExif.aperture,
-                  'GPS stripped',
+                  active.safeExif.iso ? `ISO ${active.safeExif.iso}` : undefined,
+                  'GPS removed',
                 ]}
               />
             )}

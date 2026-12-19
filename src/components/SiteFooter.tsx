@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { contentAdapter } from '@/lib/contentAdapter';
+import { fetchPublicSocials } from '@/lib/publicRepository';
+import { useAsyncData } from '@/lib/useAsyncData';
 import { ThemeToggle } from './ThemeToggle';
 
 export function SiteFooter() {
-  const socials = contentAdapter.getSocialDirectory();
+  const { data: socials } = useAsyncData(() => fetchPublicSocials(8), []);
+  const visibleSocials = socials ?? [];
 
   return (
     <footer className="mt-24 border-t border-[var(--border)] bg-[var(--bg-subtle)]">
@@ -18,7 +20,7 @@ export function SiteFooter() {
               Vinay.World
             </Link>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)] max-w-sm">
-              A personal digital universe and living archive. All entries shown here are clearly labelled placeholder content for the Phase 1 frontend foundation.
+              A personal digital universe and living archive for photography, travel chapters, essays, and curated culture.
             </p>
             <ThemeToggle className="mt-2" />
           </div>
@@ -61,27 +63,33 @@ export function SiteFooter() {
                 Full directory
               </Link>
             </div>
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm text-[var(--text-secondary)]">
-              {socials.map((social) => (
-                <li key={social.id}>
-                  <a
-                    href={social.profileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 hover:text-[var(--text)] transition-colors"
-                  >
-                    <span>{social.displayName}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {visibleSocials.length > 0 ? (
+              <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm text-[var(--text-secondary)]">
+                {visibleSocials.map((social) => (
+                  <li key={social.id}>
+                    <a
+                      href={social.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 hover:text-[var(--text)] transition-colors"
+                    >
+                      <span>{social.displayName}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--text-secondary)]">
+                Verified profile links appear here when published in the social directory.
+              </p>
+            )}
           </div>
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-[11px] text-[var(--text-muted)]">
           <p>© {new Date().getFullYear()} Vinay.World</p>
-          <p>Phase 1 Frontend Foundation · Placeholder Preview</p>
+          <p>Published archive · Privacy-first defaults</p>
         </div>
       </div>
     </footer>
