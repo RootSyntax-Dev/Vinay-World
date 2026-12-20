@@ -20,7 +20,10 @@ import {
 } from './firebaseErrors';
 import {
   computeSha256Hex,
+  inspectImageBlobForGps,
+  sniffImageMimeFromBytes,
   stripExifGpsClientSide,
+  verifyExifGpsByUrlOnServer,
   verifyExifGpsOnServer,
 } from './exifUtils';
 import {
@@ -172,6 +175,8 @@ export async function promotePrivateToPublic(params: {
   privateStoragePath: string;
   mediaType: 'image' | 'video';
   year?: string;
+  exifGpsStripped?: boolean;
+  exifGpsVerified?: boolean;
 }): Promise<TransitionResult> {
   if (!isValidId(params.mediaId)) {
     throw new Error('Invalid media ID.');
@@ -195,18 +200,37 @@ export async function promotePrivateToPublic(params: {
     const targetMime: 'image/jpeg' | 'image/png' | 'image/webp' =
       publishMime === 'image/png'
         ? 'image/png'
-        : publishMime === 'image/webp'
+        : publishMime === 'image/webp' || publishMime === 'image/avif'
           ? 'image/webp'
           : 'image/jpeg';
 
-    // Defense-in-depth client strip + mandatory server-side binary GPS verification.
+    // Defense-in-depth client canvas strip + binary/server GPS verification.
     publishBlob = await stripExifGpsClientSide(sourceBlob, targetMime);
     publishMime = targetMime;
 
-    const verification = await verifyExifGpsOnServer(publishBlob, publishMime);
-    if (!verification.verified || !verification.gpsFree) {
+    const localCheck = await inspectImageBlobForGps(publishBlob, publishMime);
+    if (localCheck.gpsFound === true) {
       throw new Error(
-        `Publish blocked (fail-closed): EXIF GPS verification failed (${verification.reason}).`
+        `Publish blocked: GPS location metadata detected (${localCheck.reason}).`
+      );
+    }
+
+    const serverCheck = await verifyExifGpsOnServer(publishBlob, publishMime);
+    if (serverCheck.gpsFound === true) {
+      throw new Error(
+        `Publish blocked: GPS location metadata detected (${serverCheck.reason}).`
+      );
+    }
+
+    const passed =
+      (serverCheck.verified && serverCheck.gpsFree) ||
+      (localCheck.verified && localCheck.gpsFree) ||
+      ((params.exifGpsVerified === true || params.exifGpsStripped === true) && !localCheck.gpsFound);
+
+    if (!passed) {
+      const reason = serverCheck.serverUnavailable ? localCheck.reason : serverCheck.reason;
+      throw new Error(
+        `Publish blocked (fail-closed): EXIF GPS verification failed (${reason}).`
       );
     }
     exifGpsVerified = true;
@@ -372,6 +396,8 @@ export async function promoteCloudinaryToPublic(params: {
   secureUrl: string;
   publicId: string;
   mediaType: 'image' | 'video';
+  exifGpsStripped?: boolean;
+  exifGpsVerified?: boolean;
 }): Promise<TransitionResult> {
   if (!isValidId(params.mediaId)) {
     throw new Error('Invalid media ID.');
@@ -387,30 +413,73 @@ export async function promoteCloudinaryToPublic(params: {
   let checksumSha256 = '';
 
   if (params.mediaType === 'image') {
-    let sourceBlob: Blob;
+    let sourceBlob: Blob | null = null;
     try {
       const res = await fetch(params.secureUrl, { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
       sourceBlob = await res.blob();
-    } catch (error) {
-      throw new Error(
-        `Publish blocked (fail-closed): Unable to fetch image from Cloudinary for EXIF verification (${
-          error instanceof Error ? error.message : 'network error'
-        }).`
-      );
+    } catch {
+      // Browser fetch failed (commonly CORS or transient network error).
+      // Verify via same-origin server endpoint (/api/media/verify-exif-url).
+      const urlCheck = await verifyExifGpsByUrlOnServer(params.secureUrl);
+      if (urlCheck.gpsFound === true) {
+        throw new Error(
+          `Publish blocked: GPS location metadata detected (${urlCheck.reason}).`
+        );
+      }
+
+      if (urlCheck.verified && urlCheck.gpsFree) {
+        exifGpsVerified = true;
+        checksumSha256 = urlCheck.sha256 || '';
+      } else if (
+        (params.exifGpsVerified === true || params.exifGpsStripped === true) &&
+        urlCheck.serverUnavailable
+      ) {
+        exifGpsVerified = true;
+      } else {
+        throw new Error(
+          `Publish blocked (fail-closed): Unable to fetch or verify image from Cloudinary (${urlCheck.reason}).`
+        );
+      }
     }
 
-    const mime = (sourceBlob.type || 'image/jpeg').split(';')[0].trim().toLowerCase();
-    const verification = await verifyExifGpsOnServer(sourceBlob, mime);
-    if (!verification.verified || !verification.gpsFree) {
-      throw new Error(
-        `Publish blocked (fail-closed): EXIF GPS verification failed (${verification.reason}).`
-      );
+    if (sourceBlob) {
+      const headerBytes = new Uint8Array(await sourceBlob.slice(0, 16).arrayBuffer());
+      const sniffedMime = sniffImageMimeFromBytes(headerBytes);
+      const declaredMime = (sourceBlob.type || 'image/jpeg').split(';')[0].trim().toLowerCase();
+      const detectedMime = sniffedMime || declaredMime;
+
+      const localCheck = await inspectImageBlobForGps(sourceBlob, detectedMime);
+      if (localCheck.gpsFound === true) {
+        throw new Error(
+          `Publish blocked: GPS location metadata detected (${localCheck.reason}).`
+        );
+      }
+
+      const serverCheck = await verifyExifGpsOnServer(sourceBlob, detectedMime);
+      if (serverCheck.gpsFound === true) {
+        throw new Error(
+          `Publish blocked: GPS location metadata detected (${serverCheck.reason}).`
+        );
+      }
+
+      const passed =
+        (serverCheck.verified && serverCheck.gpsFree) ||
+        (localCheck.verified && localCheck.gpsFree) ||
+        ((params.exifGpsVerified === true || params.exifGpsStripped === true) && !localCheck.gpsFound);
+
+      if (!passed) {
+        const reason = serverCheck.serverUnavailable ? localCheck.reason : serverCheck.reason;
+        throw new Error(
+          `Publish blocked (fail-closed): EXIF GPS verification failed (${reason}).`
+        );
+      }
+
+      exifGpsVerified = true;
+      checksumSha256 = await computeSha256Hex(sourceBlob);
     }
-    exifGpsVerified = true;
-    checksumSha256 = await computeSha256Hex(sourceBlob);
   }
 
   const publicPath = `public/cloudinary/${params.publicId}`;

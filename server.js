@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getApps, getApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { verifyImageExifGpsFree } from './server/exifVerify.js';
+import { sniffImageMimeType, verifyImageExifGpsFree } from './server/exifVerify.js';
 import { createSocialProxyRouter, getProxyConfigStatus } from './server/socialProxy.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -118,44 +118,61 @@ async function startServer() {
   // Official server-side social API proxy (optional YouTube Data API & Spotify Web API).
   app.use('/api/proxy', createSocialProxyRouter());
 
+  async function authenticateOwnerRequest(req, res) {
+    if (!verifier.enabled || !verifier.auth) {
+      res.status(503).json({ error: 'Token verifier is not configured.' });
+      return null;
+    }
+
+    const authHeader = req.get('Authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Missing bearer authorization token.' });
+      return null;
+    }
+
+    const idToken = authHeader.slice('Bearer '.length).trim();
+    let decoded;
+    try {
+      decoded = await verifier.auth.verifyIdToken(idToken);
+    } catch {
+      res.status(401).json({ error: 'Invalid or expired authentication token.' });
+      return null;
+    }
+
+    if (decoded.email_verified !== true) {
+      res.status(403).json({ error: 'Verified email is required.' });
+      return null;
+    }
+
+    if (process.env.OWNER_EMAIL && decoded.email !== process.env.OWNER_EMAIL) {
+      res.status(403).json({ error: 'Forbidden.' });
+      return null;
+    }
+
+    return decoded;
+  }
+
   // Server-side EXIF GPS verification endpoint (no IAM needed — verifies ID token only).
   app.post(
     '/api/media/verify-exif',
-    express.raw({ type: ['image/*'], limit: MAX_IMAGE_BYTES }),
+    express.raw({ type: ['image/*', 'application/octet-stream'], limit: MAX_IMAGE_BYTES }),
     async (req, res) => {
-      if (!verifier.enabled || !verifier.auth) {
-        return res.status(503).json({ error: 'Token verifier is not configured.' });
-      }
-
-      const authHeader = req.get('Authorization') || '';
-      if (!authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Missing bearer authorization token.' });
-      }
-
-      const idToken = authHeader.slice('Bearer '.length).trim();
-      let decoded;
-      try {
-        decoded = await verifier.auth.verifyIdToken(idToken);
-      } catch {
-        return res.status(401).json({ error: 'Invalid or expired authentication token.' });
-      }
-
-      if (decoded.email_verified !== true) {
-        return res.status(403).json({ error: 'Verified email is required.' });
-      }
-
-      // Optional additional server-side email pin when OWNER_EMAIL env var is configured.
-      if (process.env.OWNER_EMAIL && decoded.email !== process.env.OWNER_EMAIL) {
-        return res.status(403).json({ error: 'Forbidden.' });
-      }
-
-      const contentType = (req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-      if (!ALLOWED_VERIFY_MIMES.has(contentType)) {
-        return res.status(415).json({ error: 'Unsupported image content type.' });
-      }
+      const owner = await authenticateOwnerRequest(req, res);
+      if (!owner) return;
 
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
         return res.status(400).json({ error: 'Empty image payload.' });
+      }
+
+      const rawContentType = (req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+      const sniffed = sniffImageMimeType(req.body);
+      const contentType =
+        ALLOWED_VERIFY_MIMES.has(rawContentType)
+          ? rawContentType
+          : sniffed || rawContentType;
+
+      if (!ALLOWED_VERIFY_MIMES.has(contentType)) {
+        return res.status(415).json({ error: 'Unsupported image content type.' });
       }
 
       const result = verifyImageExifGpsFree(req.body, contentType);
@@ -163,6 +180,63 @@ async function startServer() {
       return res.status(statusCode).json(result);
     }
   );
+
+  // Same-origin Cloudinary URL verifier so browser CORS never blocks publishing clean images.
+  app.post('/api/media/verify-exif-url', express.json({ limit: '4kb' }), async (req, res) => {
+    const owner = await authenticateOwnerRequest(req, res);
+    if (!owner) return;
+
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return res.status(400).json({ error: 'Invalid image URL.' });
+    }
+
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'res.cloudinary.com') {
+      return res.status(400).json({ error: 'Only HTTPS Cloudinary asset URLs are permitted.' });
+    }
+
+    let upstream;
+    try {
+      upstream = await fetch(parsed.toString(), {
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return res.status(502).json({ error: 'Unable to fetch image from Cloudinary.' });
+    }
+
+    if (!upstream.ok) {
+      return res.status(502).json({ error: `Cloudinary returned HTTP ${upstream.status}.` });
+    }
+
+    const declaredLength = Number(upstream.headers.get('content-length') || 0);
+    if (declaredLength > MAX_IMAGE_BYTES) {
+      return res.status(413).json({ error: 'Image exceeds the 15 MB verification limit.' });
+    }
+
+    let buf;
+    try {
+      buf = Buffer.from(await upstream.arrayBuffer());
+    } catch {
+      return res.status(502).json({ error: 'Failed to read image bytes from Cloudinary.' });
+    }
+
+    if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) {
+      return res.status(400).json({ error: 'Image payload size is invalid.' });
+    }
+
+    const headerMime = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const effectiveMime = sniffImageMimeType(buf) || headerMime;
+    if (!ALLOWED_VERIFY_MIMES.has(effectiveMime)) {
+      return res.status(415).json({ error: 'Unsupported image format returned from Cloudinary.' });
+    }
+
+    const result = verifyImageExifGpsFree(buf, effectiveMime);
+    const statusCode = result.verified && result.gpsFree ? 200 : 422;
+    return res.status(statusCode).json(result);
+  });
 
   if (isProd) {
     const distDir = path.join(__dirname, 'dist');

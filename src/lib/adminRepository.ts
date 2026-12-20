@@ -1345,6 +1345,7 @@ export async function createMediaAssetRecord(params: {
   byteSize: number;
   checksumSha256: string;
   exifGpsStripped: boolean;
+  exifGpsVerified?: boolean;
   exifSafe?: AdminMediaRecord['exifSafe'];
 }): Promise<void> {
   const safeSecureUrl = assertOptionalHttps(params.secure_url, 'Cloudinary secure_url');
@@ -1366,7 +1367,7 @@ export async function createMediaAssetRecord(params: {
       byteSize: params.byteSize,
       checksumSha256: params.checksumSha256,
       exifGpsStripped: params.exifGpsStripped,
-      exifGpsVerified: false,
+      exifGpsVerified: params.exifGpsVerified === true,
       exifSafe: params.exifSafe ?? {},
       visibility: 'draft',
       status: 'active',

@@ -8,6 +8,11 @@ import crypto from 'node:crypto';
 
 const TIFF_TAG_GPS_IFD = 0x8825;
 const TIFF_TAG_EXIF_IFD = 0x8769;
+const XMP_GPS_PATTERN = /(?:exif:)?GPS(?:Latitude|Longitude|Info)\b/i;
+
+function hasXmpGpsTags(text) {
+  return typeof text === 'string' && text.length > 0 && XMP_GPS_PATTERN.test(text);
+}
 
 function parseTiffForGps(buf, start, length) {
   if (start < 0 || length < 8 || start + length > buf.length) {
@@ -83,18 +88,24 @@ function verifyJpeg(buf) {
   let offset = 2;
   let exifSegmentsChecked = 0;
 
-  while (offset + 4 <= buf.length) {
+  while (offset + 2 <= buf.length) {
     if (buf[offset] !== 0xff) {
       return { gpsFree: false, verified: false, format: 'jpeg', reason: 'malformed_jpeg_marker' };
     }
-    const marker = buf[offset + 1];
-    offset += 2;
+    // Skip legal ISO/IEC 10918-1 fill 0xFF bytes before marker code.
+    while (offset < buf.length && buf[offset] === 0xff) {
+      offset += 1;
+    }
+    if (offset >= buf.length) break;
+
+    const marker = buf[offset];
+    offset += 1;
 
     if (marker === 0xd9 || marker === 0xda) {
       // End of Image or Start of Scan (image data begins; all metadata headers passed)
       break;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
       continue;
     }
     if (offset + 2 > buf.length) {
@@ -110,13 +121,29 @@ function verifyJpeg(buf) {
       const header = buf.toString('ascii', offset + 2, offset + 8);
       if (header === 'Exif\0\0') {
         exifSegmentsChecked += 1;
-        const result = parseTiffForGps(buf, offset + 8, segLen - 8);
-        if (!result.safe) {
+        const tiffLen = segLen - 8;
+        if (tiffLen > 0) {
+          const result = parseTiffForGps(buf, offset + 8, tiffLen);
+          if (!result.safe) {
+            return {
+              gpsFree: false,
+              verified: false,
+              gpsFound: Boolean(result.gpsFound),
+              format: 'jpeg',
+              reason: result.reason,
+            };
+          }
+        }
+      } else if (segLen >= 31 && buf.toString('ascii', offset + 2, offset + 31) === 'http://ns.adobe.com/xap/1.0/\0') {
+        exifSegmentsChecked += 1;
+        const xmpText = buf.toString('utf8', offset + 31, offset + segLen);
+        if (hasXmpGpsTags(xmpText)) {
           return {
             gpsFree: false,
             verified: false,
+            gpsFound: true,
             format: 'jpeg',
-            reason: result.reason,
+            reason: 'xmp_gps_present',
           };
         }
       }
@@ -128,6 +155,7 @@ function verifyJpeg(buf) {
   return {
     gpsFree: true,
     verified: true,
+    gpsFound: false,
     format: 'jpeg',
     exifSegmentsChecked,
     reason: exifSegmentsChecked === 0 ? 'no_exif_present' : 'verified_no_gps_ifd',
@@ -154,14 +182,31 @@ function verifyPng(buf) {
 
     if (chunkType === 'eXIf') {
       exifSegmentsChecked += 1;
-      const result = parseTiffForGps(buf, dataStart, chunkLen);
-      if (!result.safe) {
-        return {
-          gpsFree: false,
-          verified: false,
-          format: 'png',
-          reason: result.reason,
-        };
+      if (chunkLen > 0) {
+        const result = parseTiffForGps(buf, dataStart, chunkLen);
+        if (!result.safe) {
+          return {
+            gpsFree: false,
+            verified: false,
+            gpsFound: Boolean(result.gpsFound),
+            format: 'png',
+            reason: result.reason,
+          };
+        }
+      }
+    } else if (chunkType === 'iTXt' || chunkType === 'tEXt') {
+      const chunkText = buf.toString('utf8', dataStart, dataEnd);
+      if (chunkText.includes('XML:com.adobe.xmp') || chunkText.includes('xmpmeta')) {
+        exifSegmentsChecked += 1;
+        if (hasXmpGpsTags(chunkText)) {
+          return {
+            gpsFree: false,
+            verified: false,
+            gpsFound: true,
+            format: 'png',
+            reason: 'xmp_gps_present',
+          };
+        }
       }
     }
 
@@ -172,6 +217,7 @@ function verifyPng(buf) {
   return {
     gpsFree: true,
     verified: true,
+    gpsFound: false,
     format: 'png',
     exifSegmentsChecked,
     reason: exifSegmentsChecked === 0 ? 'no_exif_present' : 'verified_no_gps_ifd',
@@ -204,13 +250,28 @@ function verifyWebp(buf) {
       const prefix = chunkLen >= 6 ? buf.toString('ascii', dataStart, dataStart + 6) : '';
       const tiffStart = prefix === 'Exif\0\0' ? dataStart + 6 : dataStart;
       const tiffLen = prefix === 'Exif\0\0' ? chunkLen - 6 : chunkLen;
-      const result = parseTiffForGps(buf, tiffStart, tiffLen);
-      if (!result.safe) {
+      if (tiffLen > 0) {
+        const result = parseTiffForGps(buf, tiffStart, tiffLen);
+        if (!result.safe) {
+          return {
+            gpsFree: false,
+            verified: false,
+            gpsFound: Boolean(result.gpsFound),
+            format: 'webp',
+            reason: result.reason,
+          };
+        }
+      }
+    } else if (chunkType === 'XMP ') {
+      exifSegmentsChecked += 1;
+      const xmpText = buf.toString('utf8', dataStart, dataEnd);
+      if (hasXmpGpsTags(xmpText)) {
         return {
           gpsFree: false,
           verified: false,
+          gpsFound: true,
           format: 'webp',
-          reason: result.reason,
+          reason: 'xmp_gps_present',
         };
       }
     }
@@ -221,6 +282,7 @@ function verifyWebp(buf) {
   return {
     gpsFree: true,
     verified: true,
+    gpsFound: false,
     format: 'webp',
     exifSegmentsChecked,
     reason: exifSegmentsChecked === 0 ? 'no_exif_present' : 'verified_no_gps_ifd',
@@ -228,7 +290,26 @@ function verifyWebp(buf) {
 }
 
 /**
- * Verifies an image Buffer is free of EXIF GPS IFD tags.
+ * Sniffs raster image MIME type from binary magic bytes.
+ * Returns null if unrecognized.
+ */
+export function sniffImageMimeType(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    return 'image/webp';
+  }
+  return null;
+}
+
+/**
+ * Verifies an image Buffer is free of EXIF GPS IFD and XMP GPS tags.
  * Fails closed for unsupported formats (such as AVIF), spoofed MIME types, or malformed headers.
  */
 export function verifyImageExifGpsFree(buf, declaredMimeType) {

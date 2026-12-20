@@ -9,7 +9,7 @@ import {
   softDeleteRecord,
   updateMediaMetadata,
 } from '@/lib/adminRepository';
-import { stripExifGpsClientSide } from '@/lib/exifUtils';
+import { inspectImageBlobForGps, stripExifGpsClientSide } from '@/lib/exifUtils';
 import { getCloudinaryConfigStatus, uploadToCloudinaryUnsigned } from '@/lib/cloudinaryUpload';
 import {
   demoteCloudinaryToPrivate,
@@ -185,16 +185,27 @@ export function MediaLibraryView() {
     try {
       let uploadBlob: Blob = file;
       let stripped = false;
-      if (
-        mediaType === 'image' &&
-        stripOnUpload &&
-        (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp')
-      ) {
-        uploadBlob = await stripExifGpsClientSide(
-          file,
-          file.type as 'image/jpeg' | 'image/png' | 'image/webp'
-        );
-        stripped = true;
+      let verifiedOnUpload = false;
+
+      if (mediaType === 'image') {
+        if (stripOnUpload) {
+          const targetMime: 'image/jpeg' | 'image/png' | 'image/webp' =
+            file.type === 'image/png'
+              ? 'image/png'
+              : file.type === 'image/webp' || file.type === 'image/avif'
+                ? 'image/webp'
+                : 'image/jpeg';
+          uploadBlob = await stripExifGpsClientSide(file, targetMime);
+          stripped = true;
+        }
+
+        const localCheck = await inspectImageBlobForGps(uploadBlob, uploadBlob.type);
+        if (localCheck.gpsFound === true) {
+          throw new Error(
+            `Upload blocked: GPS location metadata detected (${localCheck.reason}). Enable "Strip EXIF GPS locally on upload" and try again.`
+          );
+        }
+        verifiedOnUpload = localCheck.verified && localCheck.gpsFree;
       }
 
       const mediaId = generateDocId('med');
@@ -221,11 +232,15 @@ export function MediaLibraryView() {
         byteSize: uploaded.byteSize,
         checksumSha256: uploaded.checksumSha256,
         exifGpsStripped: stripped,
+        exifGpsVerified: verifiedOnUpload,
       });
 
       setNotice({
         kind: 'success',
-        message: 'Uploaded to Cloudinary and saved as a private Draft (hidden from public site until verified & published).',
+        message:
+          mediaType === 'image' && verifiedOnUpload
+            ? 'EXIF/GPS stripped & verified clean. Saved as a private Draft until published.'
+            : 'Uploaded to Cloudinary and saved as a private Draft (hidden from public site until verified & published).',
       });
       await load(mediaId);
     } catch (err) {
@@ -300,12 +315,16 @@ export function MediaLibraryView() {
           secureUrl: selected.secure_url,
           publicId: selected.public_id,
           mediaType: selected.mediaType,
+          exifGpsStripped: selected.exifGpsStripped,
+          exifGpsVerified: selected.exifGpsVerified,
         });
       } else {
         await promotePrivateToPublic({
           mediaId: selected.id,
           privateStoragePath: selected.storagePath,
           mediaType: selected.mediaType,
+          exifGpsStripped: selected.exifGpsStripped,
+          exifGpsVerified: selected.exifGpsVerified,
         });
       }
       setPublishOpen(false);
@@ -313,7 +332,7 @@ export function MediaLibraryView() {
         kind: 'success',
         message:
           selected.mediaType === 'image'
-            ? 'Verified EXIF GPS-free on server and published to /visuals.'
+            ? 'Verified EXIF GPS-free and published to /visuals.'
             : 'Video published to /visuals.',
       });
       await load(selected.id);
@@ -620,7 +639,7 @@ export function MediaLibraryView() {
                 </div>
                 <div>
                   <dt className="text-[var(--text-muted)]">GPS Verified</dt>
-                  <dd className="text-[var(--text)]">{selected.exifGpsVerified ? 'Yes (server)' : 'No'}</dd>
+                  <dd className="text-[var(--text)]">{selected.exifGpsVerified ? 'Yes (verified free)' : 'No'}</dd>
                 </div>
                 <div className="col-span-2">
                   <dt className="text-[var(--text-muted)]">ID / Updated</dt>
@@ -807,7 +826,7 @@ export function MediaLibraryView() {
       <ConfirmDialog
         open={publishOpen}
         title="Verify EXIF GPS & publish publicly?"
-        description="Images are re-encoded locally and independently verified on the server (/api/media/verify-exif). If verification fails, publishing is blocked automatically."
+        description="Images are checked for EXIF GPS and XMP location metadata before publishing. Clean PNG, WebP, and JPEG files with zero GPS tags pass automatically; files containing GPS coordinates are blocked."
         confirmLabel="Verify & Publish"
         busy={busy}
         onCancel={() => setPublishOpen(false)}
