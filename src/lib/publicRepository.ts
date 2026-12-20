@@ -538,13 +538,13 @@ export async function fetchHomePayload(): Promise<HomePagePayload> {
 
   return {
     siteConfig: resolvedSiteConfig,
-    featuredPosts: posts.filter((p) => p.featured).slice(0, 3).length > 0
-      ? posts.filter((p) => p.featured).slice(0, 3)
-      : posts.slice(0, 3),
+    featuredPosts: posts.filter((p) => p.featured).slice(0, 4).length > 0
+      ? posts.filter((p) => p.featured).slice(0, 4)
+      : posts.slice(0, 4),
     featuredMedia: media.slice(0, 6),
-    featuredTravels: travels.filter((t) => t.featured).slice(0, 3).length > 0
-      ? travels.filter((t) => t.featured).slice(0, 3)
-      : travels.slice(0, 3),
+    featuredTravels: travels.filter((t) => t.featured).slice(0, 4).length > 0
+      ? travels.filter((t) => t.featured).slice(0, 4)
+      : travels.slice(0, 4),
     recentJournal: journal.slice(0, 4),
     cultureRotation: culture.filter((c) => c.inRotation).slice(0, 4).length > 0
       ? culture.filter((c) => c.inRotation).slice(0, 4)

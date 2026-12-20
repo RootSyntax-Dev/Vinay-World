@@ -340,35 +340,29 @@ export function HomePage() {
               </Link>
             }
           />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-12 gap-10">
-            {featuredPosts.map((post, idx) => (
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
+            {featuredPosts.map((post) => (
               <Link
                 key={post.id}
                 to={`/stories/${encodeURIComponent(post.slug)}`}
-                className={`group block space-y-4 ${
-                  idx === 0 && featuredPosts.length > 1 ? 'md:col-span-7' : 'md:col-span-5'
-                }`}
+                className="group block space-y-4"
               >
                 {post.coverPublicUrl && (
                   <CinematicFrame
                     src={post.coverPublicUrl}
                     alt={post.title}
-                    aspectClass={idx === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'}
+                    aspectClass="aspect-[16/10]"
                     imgClassName="group-hover:scale-[1.03]"
                   />
                 )}
                 <MetadataLine
                   items={[formatEditorialDate(post.publishedAtIso), ...post.tags.slice(0, 2)]}
                 />
-                <h3
-                  className={`font-display font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors leading-[1.12] ${
-                    idx === 0 ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'
-                  }`}
-                >
+                <h3 className="font-display font-medium tracking-[-0.02em] text-2xl sm:text-3xl text-[var(--text)] group-hover:text-[var(--accent)] transition-colors leading-[1.12]">
                   {post.title}
                 </h3>
                 {post.summary && (
-                  <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl">
+                  <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl line-clamp-3">
                     {post.summary}
                   </p>
                 )}
@@ -398,7 +392,7 @@ export function HomePage() {
               </Link>
             }
           />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {featuredTravels.map((travel) => (
               <Link
                 key={travel.id}
@@ -422,7 +416,7 @@ export function HomePage() {
                 <MetadataLine
                   items={[travel.regionLabel, travel.countryLabel, travel.year]}
                 />
-                <h3 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                <h3 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
                   {travel.title}
                 </h3>
                 {travel.summary && (
