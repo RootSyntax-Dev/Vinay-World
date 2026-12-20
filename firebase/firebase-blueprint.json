@@ -152,6 +152,7 @@
         "coverMediaId": { "type": "string", "maxLength": 128 },
         "coverPublicUrl": { "type": "string", "maxLength": 2048 },
         "featured": { "type": "boolean" },
+        "order": { "type": "number", "minimum": 0, "maximum": 1000 },
         "visibility": { "type": "string", "enum": ["draft", "private", "published"] },
         "status": { "type": "string", "enum": ["active", "trashed"] },
         "trashedAt": { "type": "string", "format": "date-time" },

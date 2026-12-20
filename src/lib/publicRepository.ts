@@ -63,6 +63,15 @@ function sortByDateDesc<T extends { publishedAtIso?: string }>(items: T[]): T[] 
   });
 }
 
+function sortTravelsByOrder(items: PublicTravelChapter[]): PublicTravelChapter[] {
+  return [...items].sort((a, b) => {
+    if (a.order !== b.order) return a.order - b.order;
+    const ta = a.createdAtIso ? Date.parse(a.createdAtIso) : a.publishedAtIso ? Date.parse(a.publishedAtIso) : 0;
+    const tb = b.createdAtIso ? Date.parse(b.createdAtIso) : b.publishedAtIso ? Date.parse(b.publishedAtIso) : 0;
+    return tb - ta;
+  });
+}
+
 function mapMedia(id: string, data: DocumentData): PublicMedia | null {
   const publicUrl = safeUrl(data.publicUrl) || safeUrl(data.secure_url);
   if (!publicUrl || data.storageBucketArea !== 'public') return null;
@@ -102,6 +111,8 @@ function mapTravel(id: string, data: DocumentData): PublicTravelChapter {
     coverMediaId: typeof data.coverMediaId === 'string' ? data.coverMediaId : null,
     coverPublicUrl: safeUrl(data.coverPublicUrl),
     featured: data.featured === true,
+    order: typeof data.order === 'number' && Number.isFinite(data.order) ? data.order : 0,
+    createdAtIso: toIso(data.createdAt),
     publishedAtIso: toIso(data.publishedAt ?? data.createdAt),
   };
 }
@@ -313,7 +324,7 @@ export async function fetchPublicMedia(maxItems = 60): Promise<PublicMedia[]> {
 
 export async function fetchPublicTravels(maxItems = 40): Promise<PublicTravelChapter[]> {
   const snap = await listPublicActive('travels', maxItems);
-  return sortByDateDesc(snap.docs.map((d) => mapTravel(d.id, d.data())));
+  return sortTravelsByOrder(snap.docs.map((d) => mapTravel(d.id, d.data())));
 }
 
 export async function fetchPublicTravelBySlug(slug: string): Promise<{

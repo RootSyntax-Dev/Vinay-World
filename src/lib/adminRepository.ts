@@ -662,6 +662,7 @@ function mapTravel(id: string, d: DocumentData): AdminTravelRecord {
     coverMediaId: asOptString(d.coverMediaId),
     coverPublicUrl: asOptString(d.coverPublicUrl),
     featured: d.featured === true,
+    order: asNumber(d.order, 0),
     visibility: asVisibility(d.visibility),
     status: asStatus(d.status),
     trashedAtIso: toIso(d.trashedAt),
@@ -673,7 +674,14 @@ function mapTravel(id: string, d: DocumentData): AdminTravelRecord {
 
 export async function listTravels(): Promise<AdminTravelRecord[]> {
   const snap = await listAll('travels');
-  return sortByUpdatedDesc(snap.docs.map((d) => mapTravel(d.id, d.data())));
+  return snap.docs
+    .map((d) => mapTravel(d.id, d.data()))
+    .sort((a, b) => {
+      if (a.order !== b.order) return a.order - b.order;
+      const ta = a.createdAtIso ? Date.parse(a.createdAtIso) : 0;
+      const tb = b.createdAtIso ? Date.parse(b.createdAtIso) : 0;
+      return tb - ta;
+    });
 }
 
 export async function createTravel(
@@ -688,6 +696,7 @@ export async function createTravel(
     coverMediaId: string | null;
     coverPublicUrl: string | null;
     featured: boolean;
+    order?: number;
   }
 ): Promise<string> {
   const id = generateDocId('trv');
@@ -696,6 +705,7 @@ export async function createTravel(
   if (!isSafeCoarseLocationLabel(input.regionLabel) || !isSafeCoarseLocationLabel(input.countryLabel)) {
     throw new Error('Travel regions must be coarse names without GPS coordinates.');
   }
+  const normalizedOrder = Math.max(0, Math.min(1000, Math.round(Number(input.order ?? 0) || 0)));
   try {
     await setDoc(doc(db, 'travels', id), {
       ownerId: ownerUid,
@@ -708,6 +718,7 @@ export async function createTravel(
       coverMediaId: input.coverMediaId || null,
       coverPublicUrl: assertOptionalHttps(input.coverPublicUrl, 'Cover URL'),
       featured: input.featured,
+      order: normalizedOrder,
       visibility: 'draft',
       status: 'active',
       createdAt: serverTimestamp(),
@@ -731,6 +742,7 @@ export async function updateTravel(
     coverMediaId: string | null;
     coverPublicUrl: string | null;
     featured: boolean;
+    order?: number;
     visibility?: Visibility;
     setPublishedAt?: boolean;
   }
@@ -740,6 +752,7 @@ export async function updateTravel(
   if (!isSafeCoarseLocationLabel(input.regionLabel) || !isSafeCoarseLocationLabel(input.countryLabel)) {
     throw new Error('Travel regions must be coarse names without GPS coordinates.');
   }
+  const normalizedOrder = Math.max(0, Math.min(1000, Math.round(Number(input.order ?? 0) || 0)));
   const patch: Record<string, unknown> = {
     slug,
     title: input.title.trim().slice(0, 180),
@@ -750,6 +763,7 @@ export async function updateTravel(
     coverMediaId: input.coverMediaId || null,
     coverPublicUrl: assertOptionalHttps(input.coverPublicUrl, 'Cover URL'),
     featured: input.featured,
+    order: normalizedOrder,
     updatedAt: serverTimestamp(),
   };
   if (input.visibility) patch.visibility = input.visibility;

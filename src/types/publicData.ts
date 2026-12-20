@@ -70,6 +70,8 @@ export interface PublicTravelChapter {
   coverMediaId?: string | null;
   coverPublicUrl?: string | null;
   featured: boolean;
+  order: number;
+  createdAtIso?: string;
   publishedAtIso?: string;
 }
 

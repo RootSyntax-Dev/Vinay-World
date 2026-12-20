@@ -141,6 +141,7 @@ export interface AdminTravelRecord {
   coverMediaId: string | null;
   coverPublicUrl: string | null;
   featured: boolean;
+  order: number;
   visibility: Visibility;
   status: RecordStatus;
   trashedAtIso?: string;

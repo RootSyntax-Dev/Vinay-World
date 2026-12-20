@@ -45,6 +45,7 @@ interface TravelForm {
   regionLabel: string;
   countryLabel: string;
   year: string;
+  order: number;
   summary: string;
   coverMediaId: string | null;
   coverPublicUrl: string | null;
@@ -57,6 +58,7 @@ const EMPTY: TravelForm = {
   regionLabel: '',
   countryLabel: '',
   year: String(new Date().getUTCFullYear()),
+  order: 0,
   summary: '',
   coverMediaId: null,
   coverPublicUrl: null,
@@ -120,6 +122,7 @@ export function TravelsAdminView() {
       regionLabel: item.regionLabel,
       countryLabel: item.countryLabel,
       year: item.year,
+      order: Number.isFinite(item.order) ? item.order : 0,
       summary: item.summary,
       coverMediaId: item.coverMediaId,
       coverPublicUrl: item.coverPublicUrl,
@@ -185,12 +188,13 @@ export function TravelsAdminView() {
     setBusy(true);
     try {
       const slug = form.slug.trim() || slugify(form.title);
+      const order = Number(form.order ?? 0);
       if (selectedId) {
-        await updateTravel(selectedId, { ...form, slug });
+        await updateTravel(selectedId, { ...form, slug, order });
         setNotice({ kind: 'success', message: 'Travel chapter saved.' });
         await load(selectedId);
       } else {
-        const id = await createTravel(user.uid, { ...form, slug });
+        const id = await createTravel(user.uid, { ...form, slug, order });
         setNotice({ kind: 'success', message: 'Chapter created as draft.' });
         await load(id);
       }
@@ -364,7 +368,12 @@ export function TravelsAdminView() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <VisibilityLabel visibility={item.visibility} />
+                      <div className="flex items-center gap-2">
+                        <VisibilityLabel visibility={item.visibility} />
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] tabular-nums">
+                          Order #{item.order}
+                        </span>
+                      </div>
                       <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                         {item.year}
                       </span>
@@ -437,7 +446,7 @@ export function TravelsAdminView() {
                   className={ADMIN_INPUT_CLASS}
                 />
               </AdminField>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <AdminField label="Slug">
                   <input
                     type="text"
@@ -454,6 +463,22 @@ export function TravelsAdminView() {
                     value={form.year}
                     onChange={(e) => setForm({ ...form, year: e.target.value })}
                     className={ADMIN_INPUT_CLASS}
+                  />
+                </AdminField>
+                <AdminField label="Order" hint="0 first">
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    step={1}
+                    value={form.order}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        order: e.target.value === '' ? 0 : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))),
+                      })
+                    }
+                    className={`${ADMIN_INPUT_CLASS} font-mono text-xs tabular-nums`}
                   />
                 </AdminField>
               </div>

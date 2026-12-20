@@ -236,7 +236,7 @@ service cloud.firestore {
 
     function isValidTravelChapter(data) {
       return data.keys().hasAll(['ownerId', 'slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'featured', 'visibility', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'createdAt', 'updatedAt'])
         && data.ownerId is string && isValidId(data.ownerId)
         && isSlug(data.slug)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
@@ -247,6 +247,7 @@ service cloud.firestore {
         && isOptionalString(data, 'coverMediaId', 128)
         && isOptionalHttpsUrlOrNull(data, 'coverPublicUrl')
         && data.featured is bool
+        && (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 1000))
         && isValidVisibility(data.visibility)
         && isValidStatus(data.status)
         && isOptionalTimestamp(data, 'trashedAt')
@@ -510,7 +511,7 @@ service cloud.firestore {
         && isValidId(travelId)
         && isValidTravelChapter(incoming())
         && isValidUpdateCommon(incoming(), existing())
-        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'regionLabel', 'countryLabel', 'year', 'summary', 'coverMediaId', 'coverPublicUrl', 'featured', 'order', 'visibility', 'status', 'trashedAt', 'publishedAt', 'updatedAt']);
       allow delete: if isOwner() && isValidId(travelId);
 
       match /blocks/{blockId} {
