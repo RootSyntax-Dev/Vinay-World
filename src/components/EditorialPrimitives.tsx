@@ -118,10 +118,12 @@ export function CinematicFrame({
 
 /**
  * Adaptive article/story cover frame:
- * - Portrait or tall images (height/width > 1.05) display uncropped inside a balanced
- *   framed container (`max-h-[72vh] w-auto mx-auto object-contain`) so faces/subjects are never cut off.
- * - Landscape and square images use a responsive wide frame (`aspect-[16/10] sm:aspect-[16/9] max-h-[620px]`)
- *   with upper-focal-point bias (`object-cover object-[50%_18%]`).
+ * - Portrait / vertical images (`naturalHeight > naturalWidth`) shrink-wrap tightly
+ *   around the image (`w-fit max-w-md sm:max-w-lg mx-auto rounded-xl overflow-hidden shadow-lg`)
+ *   with zero empty side letterbox bars.
+ * - Landscape / square images (`naturalWidth >= naturalHeight`) fill the container width
+ *   (`w-full rounded-xl overflow-hidden`) with natural height capped at `max-h-[600px]`
+ *   and upper-focal-point bias (`object-cover object-[50%_20%]`).
  */
 export function AdaptiveCoverImage({
   src,
@@ -140,14 +142,14 @@ export function AdaptiveCoverImage({
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-      setIsPortrait(img.naturalHeight / img.naturalWidth > 1.05);
+      setIsPortrait(img.naturalHeight > img.naturalWidth);
     }
   };
 
   if (failed) {
     return (
       <div
-        className={`w-full aspect-[16/9] max-h-[520px] flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] ${className}`}
+        className={`w-full aspect-[16/9] max-h-[520px] rounded-xl flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] ${className}`}
       >
         <ImageOff className="w-5 h-5" aria-hidden="true" />
         <span className="font-mono text-xs">{alt}</span>
@@ -155,31 +157,16 @@ export function AdaptiveCoverImage({
     );
   }
 
-  if (isPortrait) {
-    return (
-      <div
-        className={`w-full bg-[var(--bg-subtle)] border border-[var(--border)] p-3 sm:p-5 flex items-center justify-center ${className}`}
-      >
-        <img
-          src={src}
-          alt={alt}
-          loading={priority ? 'eager' : 'lazy'}
-          decoding={priority ? 'sync' : 'async'}
-          fetchPriority={priority ? 'high' : undefined}
-          referrerPolicy="no-referrer"
-          onLoad={handleLoad}
-          onError={() => setFailed(true)}
-          className="max-h-[72vh] w-auto max-w-full mx-auto object-contain"
-        />
-      </div>
-    );
-  }
-
   return (
     <div
-      className={`relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[620px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] ${className}`}
+      className={
+        isPortrait
+          ? `w-fit max-w-md sm:max-w-lg mx-auto rounded-xl overflow-hidden shadow-lg ${className}`
+          : `w-full rounded-xl overflow-hidden ${className}`
+      }
     >
       <img
+        key={src}
         src={src}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
@@ -188,7 +175,11 @@ export function AdaptiveCoverImage({
         referrerPolicy="no-referrer"
         onLoad={handleLoad}
         onError={() => setFailed(true)}
-        className="w-full h-full object-cover object-[50%_18%]"
+        className={
+          isPortrait
+            ? 'block w-auto max-w-full h-auto max-h-[75vh] object-contain'
+            : 'block w-full h-auto max-h-[600px] object-cover object-[50%_20%]'
+        }
       />
     </div>
   );

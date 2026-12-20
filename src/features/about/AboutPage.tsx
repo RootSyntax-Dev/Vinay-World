@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { fetchPublicProfile, fetchPublicSocials, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -14,6 +15,60 @@ import { SafeMarkdown } from '@/components/SafeMarkdown';
 export function AboutPage() {
   const profileState = useAsyncData(fetchPublicProfile, []);
   const socialsState = useAsyncData(() => fetchPublicSocials(12), []);
+  const [activeSlug, setActiveSlug] = useState<string>('');
+
+  const chapters = profileState.data ?? [];
+
+  useEffect(() => {
+    if (chapters.length === 0) return;
+
+    const hashSlug = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+    const initial =
+      hashSlug && chapters.some((c) => c.slug === hashSlug) ? hashSlug : chapters[0].slug;
+    setActiveSlug((prev) => (prev && chapters.some((c) => c.slug === prev) ? prev : initial));
+
+    const elements = chapters
+      .map((c) => document.getElementById(c.slug))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActiveSlug(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-18% 0px -65% 0px', threshold: 0 }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+
+    const handleScrollEnd = () => {
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (nearBottom) {
+        setActiveSlug(chapters[chapters.length - 1].slug);
+      }
+    };
+    window.addEventListener('scroll', handleScrollEnd, { passive: true });
+
+    const handleHashChange = () => {
+      const next = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+      if (next && chapters.some((c) => c.slug === next)) {
+        setActiveSlug(next);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', handleScrollEnd);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, [chapters]);
 
   if (profileState.loading) {
     return <EditorialLoadingState label="Loading about chapters" rows={2} />;
@@ -29,7 +84,6 @@ export function AboutPage() {
     );
   }
 
-  const chapters = profileState.data;
   const socials = socialsState.data ?? [];
 
   return (
@@ -59,18 +113,33 @@ export function AboutPage() {
                   Chapters
                 </p>
                 <nav aria-label="About chapters" className="flex flex-col divide-y divide-[var(--border)]">
-                  {chapters.map((chapter, idx) => (
-                    <a
-                      key={chapter.id}
-                      href={`#${encodeURIComponent(chapter.slug)}`}
-                      className="py-3 flex items-baseline gap-3 text-sm text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
-                    >
-                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <span>{chapter.title}</span>
-                    </a>
-                  ))}
+                  {chapters.map((chapter, idx) => {
+                    const isActive = activeSlug === chapter.slug;
+                    return (
+                      <a
+                        key={chapter.id}
+                        href={`#${encodeURIComponent(chapter.slug)}`}
+                        aria-current={isActive ? 'location' : undefined}
+                        onClick={() => setActiveSlug(chapter.slug)}
+                        className={`py-3 pl-3 border-l-2 flex items-baseline gap-3 text-sm transition-all duration-200 ${
+                          isActive
+                            ? 'border-amber-700 dark:border-amber-500 font-medium text-[#141413] dark:text-[#f5f3ef] opacity-100'
+                            : 'border-transparent text-[var(--text-secondary)] opacity-60 hover:opacity-100 hover:text-[var(--text)]'
+                        }`}
+                      >
+                        <span
+                          className={`font-mono text-[11px] tabular-nums transition-colors ${
+                            isActive
+                              ? 'text-amber-700 dark:text-amber-500 font-semibold'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span>{chapter.title}</span>
+                      </a>
+                    );
+                  })}
                 </nav>
 
                 {socials.length > 0 && (
