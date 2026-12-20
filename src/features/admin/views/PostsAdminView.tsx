@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createPost,
@@ -290,14 +290,25 @@ export function PostsAdminView() {
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
-                <EditorialButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void handleVisibility('draft')}
-                >
-                  Unpublish
-                </EditorialButton>
+                <>
+                  <a
+                    href={`/stories/${encodeURIComponent(selected.slug)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                  >
+                    <span>View Live</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleVisibility('draft')}
+                  >
+                    Unpublish
+                  </EditorialButton>
+                </>
               )}
               {selected && selected.visibility !== 'private' && (
                 <EditorialButton
@@ -429,7 +440,7 @@ export function PostsAdminView() {
                     src={form.coverPublicUrl}
                     alt={form.title || 'Preview'}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-[50%_18%]"
+                    className="w-full h-full object-cover object-[50%_20%]"
                   />
                 </div>
               )}

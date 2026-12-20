@@ -2,9 +2,10 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { fetchPublicCollectionBySlug, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { CinematicFrame, EditorialReveal, MetadataLine } from '@/components/EditorialPrimitives';
+import { CinematicFrame, EditorialHeroCover, EditorialReveal, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState } from '@/components/PublicPagePrimitives';
+import { CopyLinkButton } from '@/components/CopyLinkButton';
 
 export function CollectionDetailPage() {
   const { slug = '' } = useParams();
@@ -45,36 +46,30 @@ export function CollectionDetailPage() {
 
   return (
     <article className="w-full">
-      <header className="max-w-[1360px] mx-auto px-6 md:px-10 pt-12 md:pt-16 pb-12 border-b border-[var(--border)] space-y-6">
-        <Link
-          to="/collections"
-          className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          All collections
-        </Link>
-
-        <div className="max-w-3xl space-y-4">
-          <MetadataLine
-            items={[
-              'Collection',
-              `${items.length} ${items.length === 1 ? 'entry' : 'entries'}`,
-              formatEditorialDate(shelf.publishedAtIso),
-            ]}
-          />
-          <h1
-            className="font-display font-medium tracking-[-0.025em] leading-[1.04] text-[var(--text)]"
-            style={{ fontSize: 'clamp(2.5rem, 5.5vw, 4.75rem)' }}
+      <EditorialHeroCover
+        backLink={
+          <Link
+            to="/collections"
+            className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
           >
-            {shelf.title}
-          </h1>
-          {shelf.description && (
-            <p className="text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-              {shelf.description}
-            </p>
-          )}
-        </div>
-      </header>
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            All collections
+          </Link>
+        }
+        actions={<CopyLinkButton />}
+        metadataItems={[
+          'Collection',
+          `${items.length} ${items.length === 1 ? 'entry' : 'entries'}`,
+          formatEditorialDate(shelf.publishedAtIso),
+        ]}
+        title={shelf.title}
+        subtitle={shelf.description}
+        coverUrl={shelf.coverPublicUrl}
+      />
+
+      <div className="max-w-[1360px] mx-auto px-6 md:px-10">
+        <hr className="border-0 border-t border-[var(--border)]" />
+      </div>
 
       <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-14">
         {items.length === 0 ? (

@@ -284,6 +284,25 @@ export async function fetchPublicPosts(maxItems = 24): Promise<PublicPost[]> {
   return sortByDateDesc(snap.docs.map((d) => mapPost(d.id, d.data())));
 }
 
+export async function fetchPublicPostBySlug(slug: string): Promise<PublicPost | null> {
+  const path = 'posts';
+  try {
+    const q = query(
+      collection(db, path),
+      where('visibility', '==', 'published'),
+      where('status', '==', 'active'),
+      where('slug', '==', slug),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const d = snap.docs[0];
+    return mapPost(d.id, d.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `${path}/${slug}`);
+  }
+}
+
 export async function fetchPublicMedia(maxItems = 60): Promise<PublicMedia[]> {
   const snap = await listPublicActive('media', maxItems);
   const mapped = snap.docs

@@ -137,6 +137,7 @@ export function VisualsPage() {
                           src={item.publicUrl}
                           alt={item.altText}
                           loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-full h-auto object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.025]"
                         />

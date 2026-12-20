@@ -301,7 +301,7 @@ export function CoverMediaPicker({
             src={effectiveUrl}
             alt={selectedItem?.altText || 'Selected cover preview'}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-[50%_18%]"
+            className="w-full h-full object-cover object-[50%_20%]"
           />
         </div>
       )}

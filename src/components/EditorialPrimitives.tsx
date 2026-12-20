@@ -97,7 +97,7 @@ export function CinematicFrame({
           decoding={priority ? 'sync' : 'async'}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${imgClassName}`}
+          className={`w-full h-full object-cover object-[50%_20%] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${imgClassName}`}
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] text-[var(--text-muted)]">
@@ -117,88 +117,20 @@ export function CinematicFrame({
 }
 
 /**
- * Adaptive article/story cover frame:
- * - Portrait / vertical images (`naturalHeight > naturalWidth`) shrink-wrap tightly
- *   around the image (`w-fit max-w-md sm:max-w-lg mx-auto rounded-xl overflow-hidden shadow-lg`)
- *   with zero empty side letterbox bars.
- * - Landscape / square images (`naturalWidth >= naturalHeight`) fill the container width
- *   (`w-full rounded-xl overflow-hidden`) with natural height capped at `max-h-[600px]`
- *   and upper-focal-point bias (`object-cover object-[50%_20%]`).
- */
-export function AdaptiveCoverImage({
-  src,
-  alt,
-  className = '',
-  priority = false,
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-  priority?: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  const [isPortrait, setIsPortrait] = useState(false);
-
-  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-      setIsPortrait(img.naturalHeight > img.naturalWidth);
-    }
-  };
-
-  if (failed) {
-    return (
-      <div
-        className={`w-full aspect-[16/9] max-h-[520px] rounded-xl flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] ${className}`}
-      >
-        <ImageOff className="w-5 h-5" aria-hidden="true" />
-        <span className="font-mono text-xs">{alt}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={
-        isPortrait
-          ? `w-fit max-w-md sm:max-w-lg mx-auto rounded-xl overflow-hidden shadow-lg ${className}`
-          : `w-full rounded-xl overflow-hidden ${className}`
-      }
-    >
-      <img
-        key={src}
-        src={src}
-        alt={alt}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding={priority ? 'sync' : 'async'}
-        fetchPriority={priority ? 'high' : undefined}
-        referrerPolicy="no-referrer"
-        onLoad={handleLoad}
-        onError={() => setFailed(true)}
-        className={
-          isPortrait
-            ? 'block w-auto max-w-full h-auto max-h-[75vh] object-contain'
-            : 'block w-full h-auto max-h-[600px] object-cover object-[50%_20%]'
-        }
-      />
-    </div>
-  );
-}
-
-/**
- * Orientation-aware editorial detail hero for Journal, Story, and Travel pages:
+ * Unified orientation-aware editorial cover hero used across Stories, Journal, Travels, and Collections:
  * - Landscape covers (`naturalWidth >= naturalHeight`): aligned `max-w-4xl` header with a
- *   full-width `aspect-[16/9] max-h-[560px] object-cover object-[50%_22%] rounded-xl` cover below.
+ *   full-width `aspect-[16/9] max-h-[560px] object-cover object-[50%_20%] rounded-xl` cover below.
  * - Portrait covers (`naturalHeight > naturalWidth`): balanced 2-column split hero (`max-w-5xl`,
  *   7-col typography / 5-col `aspect-[3/4] max-h-[560px] object-cover object-top rounded-xl shadow-lg`).
  */
-export function EditorialDetailHero({
+export function EditorialHeroCover({
   backLink,
   actions,
   metadataItems,
   title,
   subtitle,
   coverUrl,
+  className = '',
 }: {
   backLink: React.ReactNode;
   actions?: React.ReactNode;
@@ -206,6 +138,7 @@ export function EditorialDetailHero({
   title: string;
   subtitle?: string | null;
   coverUrl?: string | null;
+  className?: string;
 }) {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [isPortrait, setIsPortrait] = useState(false);
@@ -234,7 +167,7 @@ export function EditorialDetailHero({
     <header
       className={`mx-auto px-6 sm:px-8 pt-12 md:pt-16 pb-10 transition-all duration-200 ${
         showSplit ? 'max-w-5xl' : 'max-w-4xl'
-      }`}
+      } ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         {backLink}
@@ -242,7 +175,7 @@ export function EditorialDetailHero({
       </div>
 
       {showSplit ? (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="md:col-span-7 space-y-5">
             <MetadataLine items={metadataItems} />
             <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
@@ -299,7 +232,7 @@ export function EditorialDetailHero({
                 referrerPolicy="no-referrer"
                 onLoad={handleLoad}
                 onError={() => setFailed(true)}
-                className="block w-full h-full object-cover object-[50%_22%]"
+                className="block w-full h-full object-cover object-[50%_20%]"
               />
             </div>
           )}

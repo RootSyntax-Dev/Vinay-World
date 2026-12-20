@@ -185,7 +185,7 @@ export function JournalPage() {
                             src={entry.coverPublicUrl}
                             alt={entry.title}
                             aspectClass="aspect-[4/3]"
-                            imgClassName="object-[50%_18%] group-hover:scale-[1.03]"
+                            imgClassName="group-hover:scale-[1.03]"
                           />
                         </div>
                       )}

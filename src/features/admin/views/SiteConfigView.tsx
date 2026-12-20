@@ -395,7 +395,7 @@ export function SiteConfigView() {
                     src={form.heroPublicUrl}
                     alt="Hero preview"
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover object-[50%_22%] opacity-85 dark:opacity-75"
+                    className="absolute inset-0 w-full h-full object-cover object-[50%_25%] opacity-85 dark:opacity-75"
                   />
                   <div
                     aria-hidden="true"

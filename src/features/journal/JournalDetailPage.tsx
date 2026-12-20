@@ -6,7 +6,7 @@ import {
   formatEditorialDate,
 } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { EditorialDetailHero } from '@/components/EditorialPrimitives';
+import { EditorialHeroCover } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -51,7 +51,7 @@ export function JournalDetailPage() {
     <article className="w-full">
       <ReadingProgressBar />
 
-      <EditorialDetailHero
+      <EditorialHeroCover
         backLink={
           <Link
             to="/journal"

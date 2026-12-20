@@ -15,6 +15,9 @@ import { HomePage } from '@/features/home/HomePage';
 const AboutPage = lazy(() =>
   import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage }))
 );
+const StoryDetailPage = lazy(() =>
+  import('@/features/stories/StoryDetailPage').then((m) => ({ default: m.StoryDetailPage }))
+);
 const VisualsPage = lazy(() =>
   import('@/features/visuals/VisualsPage').then((m) => ({ default: m.VisualsPage }))
 );
@@ -91,6 +94,7 @@ function AppShell() {
         <Suspense fallback={<EditorialLoadingState label="Loading page" rows={2} />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/stories/:slug" element={<StoryDetailPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/timeline" element={<TimelinePage />} />
             <Route path="/visuals" element={<VisualsPage />} />

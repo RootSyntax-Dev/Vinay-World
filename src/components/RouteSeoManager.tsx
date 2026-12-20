@@ -22,6 +22,13 @@ function getSeoForPath(pathname: string): RouteSeoEntry {
         'Explore photography, travel chapters, essays, curated culture, and collections inside the living personal archive of Vinay.World.',
     };
   }
+  if (pathname.startsWith('/stories/')) {
+    return {
+      title: 'Featured Story — Vinay.World',
+      description:
+        'Read a featured personal story published inside the living archive of Vinay.World.',
+    };
+  }
   if (pathname === '/about') {
     return {
       title: 'About — Vinay.World',

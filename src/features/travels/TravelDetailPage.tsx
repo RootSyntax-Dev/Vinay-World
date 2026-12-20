@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { fetchPublicTravelBySlug, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { CinematicFrame, EditorialDetailHero, FigureCaption } from '@/components/EditorialPrimitives';
+import { CinematicFrame, EditorialHeroCover, FigureCaption } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -90,7 +90,7 @@ export function TravelDetailPage() {
   return (
     <article className="w-full">
       <ReadingProgressBar />
-      <EditorialDetailHero
+      <EditorialHeroCover
         backLink={
           <Link
             to="/travels"

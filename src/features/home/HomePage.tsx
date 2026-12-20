@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -34,6 +34,39 @@ function toLightboxItem(media: PublicMedia): LightboxMediaItem {
 export function HomePage() {
   const { data, loading, error, retry } = useAsyncData(fetchHomePayload, []);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const heroImageUrl = data?.siteConfig?.heroPublicUrl || null;
+  const [heroOrientation, setHeroOrientation] = useState<'none' | 'loading' | 'portrait' | 'landscape'>(
+    'none'
+  );
+
+  useEffect(() => {
+    if (!heroImageUrl) {
+      setHeroOrientation('none');
+      return;
+    }
+    let cancelled = false;
+    setHeroOrientation('loading');
+    const probe = new Image();
+    probe.referrerPolicy = 'no-referrer';
+    probe.onload = () => {
+      if (cancelled) return;
+      if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+        setHeroOrientation(probe.naturalHeight > probe.naturalWidth ? 'portrait' : 'landscape');
+      } else {
+        setHeroOrientation('none');
+      }
+    };
+    probe.onerror = () => {
+      if (!cancelled) setHeroOrientation('none');
+    };
+    probe.src = heroImageUrl;
+    if (probe.complete && probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+      setHeroOrientation(probe.naturalHeight > probe.naturalWidth ? 'portrait' : 'landscape');
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [heroImageUrl]);
 
   const lightboxItems = useMemo(
     () => (data?.featuredMedia ?? []).map(toLightboxItem),
@@ -81,7 +114,8 @@ export function HomePage() {
       : null,
   ].filter((item): item is { label: string; value: string } => item !== null);
 
-  const heroImageUrl = siteConfig?.heroPublicUrl || null;
+  const showLandscapeHero = Boolean(heroImageUrl) && heroOrientation === 'landscape';
+  const showPortraitHero = Boolean(heroImageUrl) && heroOrientation === 'portrait';
 
   const hasAnyArchive =
     featuredPosts.length > 0 ||
@@ -93,50 +127,105 @@ export function HomePage() {
 
   return (
     <div className="w-full">
-      {/* Full-viewport Hero + Currently strip */}
-      <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-between">
-        {/* Theme-adaptive Editorial Hero (image shown only when explicitly chosen in Admin Studio) */}
-        <section
-          className={`relative flex-1 w-full min-h-[72vh] flex items-center overflow-hidden border-b border-[var(--border)] transition-colors duration-300 ${
-            heroImageUrl
-              ? 'bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
-              : 'bg-[var(--bg)] text-[var(--text)]'
-          }`}
-        >
-          {heroImageUrl && (
-            <div className="absolute inset-0">
-              <img
-                src={heroImageUrl}
-                alt={`${siteTitle} hero cover`}
-                loading="eager"
-                decoding="sync"
-                fetchPriority="high"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-[50%_25%] opacity-85 dark:opacity-75 transition-opacity duration-300"
-              />
-              {/* Vertical scrim: warm paper in Light Mode, deep obsidian in Dark Mode */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef] via-[#f6f4ef]/75 to-[#f6f4ef]/35 dark:from-[#0a0a0a] dark:via-black/55 dark:to-black/40"
-              />
-              {/* Gentle left-edge readability wash */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/80 via-[#f6f4ef]/30 to-transparent dark:from-black/70 dark:via-black/25 dark:to-transparent"
-              />
-            </div>
-          )}
+      {/* Full-Screen Above-the-Fold Hero (occupies 100% of initial viewport below the 4rem navbar) */}
+      <section
+        className={`relative w-full min-h-[calc(100vh-4rem)] [@supports(height:100dvh)]:min-h-[calc(100dvh-4rem)] flex items-center overflow-hidden transition-colors duration-300 ${
+          showLandscapeHero
+            ? 'bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
+            : 'bg-[var(--bg)] text-[var(--text)]'
+        }`}
+      >
+        {/* Case B: Landscape / Wide full-bleed background with left-to-right readability scrim */}
+        {showLandscapeHero && heroImageUrl && (
+          <div className="absolute inset-0">
+            <img
+              src={heroImageUrl}
+              alt={`${siteTitle} hero cover`}
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_25%] opacity-90 dark:opacity-80 transition-opacity duration-500"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/95 via-[#f6f4ef]/65 to-[#f6f4ef]/15 dark:from-[#070709]/92 dark:via-[#070709]/58 dark:to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef]/75 via-transparent to-[#f6f4ef]/20 dark:from-[#070709]/70 dark:via-transparent dark:to-[#070709]/25"
+            />
+          </div>
+        )}
 
-          <div className="relative z-10 w-full max-w-6xl mx-auto px-6 md:px-10 py-16 md:py-24">
+        <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 w-full py-12 sm:py-16 lg:py-20">
+          {showPortraitHero && heroImageUrl ? (
+            /* Case A: Portrait / Vertical Hero — Balanced 2-Column Editorial Split */
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
+                className="lg:col-span-7 space-y-6 lg:space-y-8"
+              >
+                <MetadataLine
+                  items={[
+                    'Personal Archive',
+                    currently?.location.visible && currently.location.label
+                      ? currently.location.label
+                      : undefined,
+                    currently?.updatedAt
+                      ? `Updated ${formatEditorialDate(currently.updatedAt)}`
+                      : undefined,
+                  ]}
+                />
+                <h1 className="font-display font-medium text-5xl sm:text-6xl lg:text-7xl xl:text-8xl tracking-tight leading-[1.03] text-[var(--text)]">
+                  {siteTitle}
+                </h1>
+                <p className="text-lg sm:text-xl lg:text-2xl max-w-2xl leading-relaxed text-[var(--text-secondary)]">
+                  {tagline}
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <EditorialLinkButton to="/visuals" size="lg">
+                    Explore Visuals
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </EditorialLinkButton>
+                  <EditorialLinkButton to="/travels" variant="secondary" size="lg">
+                    Read Travels
+                  </EditorialLinkButton>
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.72, delay: 0.08, ease: EDITORIAL_EASE }}
+                className="lg:col-span-5"
+              >
+                <div className="w-full max-w-md lg:max-w-full mx-auto aspect-[3/4] max-h-[72vh] rounded-2xl overflow-hidden shadow-2xl border border-black/10 dark:border-white/10 bg-[var(--surface)]">
+                  <img
+                    src={heroImageUrl}
+                    alt={`${siteTitle} hero cover`}
+                    loading="eager"
+                    decoding="sync"
+                    fetchPriority="high"
+                    referrerPolicy="no-referrer"
+                    className="block w-full h-full object-cover object-top"
+                  />
+                </div>
+              </motion.div>
+            </div>
+          ) : (
+            /* Case B (Landscape overlay text) & Case C (No hero image — commanding typographic hero) */
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-              className="max-w-4xl space-y-6"
+              className="max-w-4xl space-y-6 lg:space-y-8"
             >
               <MetadataLine
                 className={
-                  heroImageUrl
+                  showLandscapeHero
                     ? '!text-[#4c4841] dark:!text-neutral-300'
                     : '!text-[var(--text-muted)]'
                 }
@@ -145,12 +234,14 @@ export function HomePage() {
                   currently?.location.visible && currently.location.label
                     ? currently.location.label
                     : undefined,
-                  currently?.updatedAt ? `Updated ${formatEditorialDate(currently.updatedAt)}` : undefined,
+                  currently?.updatedAt
+                    ? `Updated ${formatEditorialDate(currently.updatedAt)}`
+                    : undefined,
                 ]}
               />
               <h1
-                className={`font-display font-medium text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] tracking-[-0.03em] leading-[0.98] ${
-                  heroImageUrl
+                className={`font-display font-medium text-5xl sm:text-6xl lg:text-7xl xl:text-8xl tracking-tight leading-[1.03] ${
+                  showLandscapeHero
                     ? 'text-[#141413] dark:text-[#f3f1ec]'
                     : 'text-[var(--text)]'
                 }`}
@@ -158,19 +249,20 @@ export function HomePage() {
                 {siteTitle}
               </h1>
               <p
-                className={`text-base sm:text-lg md:text-xl leading-relaxed max-w-2xl ${
-                  heroImageUrl
-                    ? 'text-[#322f2a] dark:text-neutral-300'
+                className={`text-lg sm:text-xl lg:text-2xl max-w-2xl leading-relaxed ${
+                  showLandscapeHero
+                    ? 'text-[#2f2c27] dark:text-neutral-200'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
                 {tagline}
               </p>
-              <div className="pt-3 flex flex-wrap items-center gap-4">
+              <div className="pt-2 flex flex-wrap items-center gap-4">
                 <EditorialLinkButton
                   to="/visuals"
+                  size="lg"
                   className={
-                    heroImageUrl
+                    showLandscapeHero
                       ? '!bg-[#141413] !text-[#f6f4ef] hover:!bg-[#a65c20] hover:!text-[#faf8f4] dark:!bg-[#f3f1ec] dark:!text-[#070709] dark:hover:!bg-[#d9a86c] dark:hover:!text-[#070709]'
                       : ''
                   }
@@ -181,9 +273,10 @@ export function HomePage() {
                 <EditorialLinkButton
                   to="/travels"
                   variant="secondary"
+                  size="lg"
                   className={
-                    heroImageUrl
-                      ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/55 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
+                    showLandscapeHero
+                      ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/60 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
                       : ''
                   }
                 >
@@ -191,32 +284,32 @@ export function HomePage() {
                 </EditorialLinkButton>
               </div>
             </motion.div>
+          )}
+        </div>
+      </section>
+
+      {/* Below-the-fold Metadata Strip (hidden until scroll; aligned to Hero container) */}
+      {currentlyItems.length > 0 && (
+        <section
+          aria-label="Currently"
+          className="border-t border-b border-[var(--border)] bg-[var(--bg-subtle)]"
+        >
+          <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 w-full py-10">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
+              {currentlyItems.map((item) => (
+                <div key={item.label} className="space-y-1.5">
+                  <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
+                    {item.label}
+                  </p>
+                  <p className="text-sm sm:text-base font-medium text-[var(--text)] leading-snug">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
-
-        {/* Manually curated Currently strip (location shown only when explicitly enabled) */}
-        {currentlyItems.length > 0 && (
-          <section
-            aria-label="Currently"
-            className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-subtle)]"
-          >
-            <div className="max-w-6xl mx-auto px-6 md:px-10 py-7">
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
-                {currentlyItems.map((item) => (
-                  <div key={item.label} className="space-y-1">
-                    <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
-                      {item.label}
-                    </p>
-                    <p className="text-sm font-medium text-[var(--text)] leading-snug">
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-      </div>
+      )}
 
       {/* Calm onboarding empty state if no content is published yet */}
       {!hasAnyArchive && (
@@ -249,9 +342,10 @@ export function HomePage() {
           />
           <div className="mt-10 grid grid-cols-1 md:grid-cols-12 gap-10">
             {featuredPosts.map((post, idx) => (
-              <article
+              <Link
                 key={post.id}
-                className={`space-y-4 ${
+                to={`/stories/${encodeURIComponent(post.slug)}`}
+                className={`group block space-y-4 ${
                   idx === 0 && featuredPosts.length > 1 ? 'md:col-span-7' : 'md:col-span-5'
                 }`}
               >
@@ -260,13 +354,14 @@ export function HomePage() {
                     src={post.coverPublicUrl}
                     alt={post.title}
                     aspectClass={idx === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'}
+                    imgClassName="group-hover:scale-[1.03]"
                   />
                 )}
                 <MetadataLine
                   items={[formatEditorialDate(post.publishedAtIso), ...post.tags.slice(0, 2)]}
                 />
                 <h3
-                  className={`font-display font-medium tracking-[-0.02em] text-[var(--text)] leading-[1.12] ${
+                  className={`font-display font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors leading-[1.12] ${
                     idx === 0 ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'
                   }`}
                 >
@@ -277,7 +372,11 @@ export function HomePage() {
                     {post.summary}
                   </p>
                 )}
-              </article>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-1">
+                  Read story
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </Link>
             ))}
           </div>
         </EditorialReveal>
@@ -380,8 +479,9 @@ export function HomePage() {
                       src={media.publicUrl}
                       alt={media.altText}
                       loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                     />
                   )}
                 </div>

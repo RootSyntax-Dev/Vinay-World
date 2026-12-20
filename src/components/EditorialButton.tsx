@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
-export type ButtonSize = 'sm' | 'md';
+export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BASE_CLASSES =
   'inline-flex items-center justify-center gap-2 font-medium tracking-[0.02em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
@@ -19,6 +19,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'px-3.5 py-2 text-xs min-h-[36px]',
   md: 'px-5 py-2.5 text-sm min-h-[42px]',
+  lg: 'px-6 py-3.5 text-base min-h-[52px]',
 };
 
 interface SharedProps {
