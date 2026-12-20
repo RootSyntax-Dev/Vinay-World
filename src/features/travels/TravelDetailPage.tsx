@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { fetchPublicTravelBySlug, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { AdaptiveCoverImage, CinematicFrame, FigureCaption, MetadataLine } from '@/components/EditorialPrimitives';
+import { CinematicFrame, EditorialDetailHero, FigureCaption } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -90,8 +90,8 @@ export function TravelDetailPage() {
   return (
     <article className="w-full">
       <ReadingProgressBar />
-      <header className="max-w-4xl mx-auto px-6 sm:px-8 pt-12 md:pt-16 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <EditorialDetailHero
+        backLink={
           <Link
             to="/travels"
             className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
@@ -99,49 +99,29 @@ export function TravelDetailPage() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             All travel chapters
           </Link>
-          <CopyLinkButton />
-        </div>
+        }
+        actions={<CopyLinkButton />}
+        metadataItems={[
+          chapter.regionLabel,
+          chapter.countryLabel,
+          chapter.year,
+          formatEditorialDate(chapter.publishedAtIso),
+        ]}
+        title={chapter.title}
+        subtitle={chapter.summary}
+        coverUrl={chapter.coverPublicUrl}
+      />
 
-        <div className="space-y-4">
-          <MetadataLine
-            items={[
-              chapter.regionLabel,
-              chapter.countryLabel,
-              chapter.year,
-              formatEditorialDate(chapter.publishedAtIso),
-            ]}
-          />
-          <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
-            {chapter.title}
-          </h1>
-          {chapter.summary && (
-            <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)] max-w-3xl">
-              {chapter.summary}
-            </p>
-          )}
-        </div>
-      </header>
-
-      {chapter.coverPublicUrl && (
-        <div className="max-w-4xl mx-auto px-6 sm:px-8 mt-8 mb-10">
-          <AdaptiveCoverImage
-            src={chapter.coverPublicUrl}
-            alt={chapter.title}
-            priority
-          />
-        </div>
-      )}
-
-      <div className={`max-w-4xl mx-auto px-6 sm:px-8 pb-16 space-y-14 ${chapter.coverPublicUrl ? '' : 'mt-10'}`}>
+      <div className="max-w-4xl mx-auto px-6 sm:px-8 pb-16 pt-2 space-y-14">
         {blocks.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-sm text-[var(--text-secondary)] max-w-3xl mx-auto">
             No story blocks have been added to this published chapter yet.
           </p>
         ) : (
           blocks.map((block) => {
             if (block.type === 'prose') {
               return (
-                <div key={block.id} className="max-w-3xl">
+                <div key={block.id} className="max-w-3xl mx-auto">
                   <SafeMarkdown content={block.content} />
                 </div>
               );

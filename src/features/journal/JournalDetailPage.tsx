@@ -6,7 +6,7 @@ import {
   formatEditorialDate,
 } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { AdaptiveCoverImage, MetadataLine } from '@/components/EditorialPrimitives';
+import { EditorialDetailHero } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -48,11 +48,11 @@ export function JournalDetailPage() {
   }
 
   return (
-    <article className="w-full max-w-4xl mx-auto px-6 sm:px-8 pt-12 md:pt-16 pb-16">
+    <article className="w-full">
       <ReadingProgressBar />
 
-      <header className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <EditorialDetailHero
+        backLink={
           <Link
             to="/journal"
             className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors"
@@ -60,39 +60,19 @@ export function JournalDetailPage() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             Back to Journal
           </Link>
-          <CopyLinkButton />
-        </div>
+        }
+        actions={<CopyLinkButton />}
+        metadataItems={[
+          entry.category,
+          formatEditorialDate(entry.publishedAtIso),
+          estimateReadTime(entry.bodyMarkdown || entry.excerpt),
+        ]}
+        title={entry.title}
+        subtitle={entry.excerpt}
+        coverUrl={entry.coverPublicUrl}
+      />
 
-        <MetadataLine
-          items={[
-            entry.category,
-            formatEditorialDate(entry.publishedAtIso),
-            estimateReadTime(entry.bodyMarkdown || entry.excerpt),
-          ]}
-        />
-
-        <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
-          {entry.title}
-        </h1>
-
-        {entry.excerpt && (
-          <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)] max-w-3xl">
-            {entry.excerpt}
-          </p>
-        )}
-      </header>
-
-      {entry.coverPublicUrl && (
-        <div className="mt-8 mb-10">
-          <AdaptiveCoverImage
-            src={entry.coverPublicUrl}
-            alt={entry.title}
-            priority
-          />
-        </div>
-      )}
-
-      <div className={`max-w-3xl ${entry.coverPublicUrl ? '' : 'mt-10'}`}>
+      <div className="max-w-3xl mx-auto px-6 sm:px-8 pb-16 pt-2">
         <SafeMarkdown content={entry.bodyMarkdown || entry.excerpt} />
 
         {entry.tags.length > 0 && (

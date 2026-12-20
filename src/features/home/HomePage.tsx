@@ -93,128 +93,130 @@ export function HomePage() {
 
   return (
     <div className="w-full">
-      {/* Theme-adaptive Editorial Hero (image shown only when explicitly chosen in Admin Studio) */}
-      <section
-        className={`relative w-full flex items-end overflow-hidden border-b border-[var(--border)] transition-colors duration-300 ${
-          heroImageUrl
-            ? 'min-h-[76vh] max-h-[840px] bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
-            : 'min-h-[58vh] md:min-h-[66vh] bg-[var(--bg)] text-[var(--text)]'
-        }`}
-      >
-        {heroImageUrl && (
-          <div className="absolute inset-0">
-            <img
-              src={heroImageUrl}
-              alt={`${siteTitle} hero cover`}
-              loading="eager"
-              decoding="sync"
-              fetchPriority="high"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-[50%_22%] opacity-85 dark:opacity-75 transition-opacity duration-300"
-            />
-            {/* Vertical scrim: warm paper in Light Mode, deep obsidian in Dark Mode */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef] via-[#f6f4ef]/80 to-[#f6f4ef]/35 dark:from-[#0a0a0a] dark:via-black/60 dark:to-black/45"
-            />
-            {/* Gentle left-edge readability wash */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/80 via-[#f6f4ef]/30 to-transparent dark:from-black/75 dark:via-black/30 dark:to-transparent"
-            />
-          </div>
-        )}
-
-        <div className="relative z-10 w-full max-w-[1360px] mx-auto px-6 md:px-10 pt-24 pb-16 md:pb-20">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-            className="max-w-4xl space-y-6"
-          >
-            <MetadataLine
-              className={
-                heroImageUrl
-                  ? '!text-[#4c4841] dark:!text-neutral-300'
-                  : '!text-[var(--text-muted)]'
-              }
-              items={[
-                'Personal Archive',
-                currently?.location.visible && currently.location.label
-                  ? currently.location.label
-                  : undefined,
-                currently?.updatedAt ? `Updated ${formatEditorialDate(currently.updatedAt)}` : undefined,
-              ]}
-            />
-            <h1
-              className={`font-display font-medium tracking-[-0.03em] leading-[0.96] ${
-                heroImageUrl
-                  ? 'text-[#141413] dark:text-[#f3f1ec]'
-                  : 'text-[var(--text)]'
-              }`}
-              style={{ fontSize: 'clamp(3.25rem, 8vw, 6.75rem)' }}
-            >
-              {siteTitle}
-            </h1>
-            <p
-              className={`text-base sm:text-lg leading-relaxed max-w-2xl ${
-                heroImageUrl
-                  ? 'text-[#322f2a] dark:text-neutral-300'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {tagline}
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-4">
-              <EditorialLinkButton
-                to="/visuals"
-                className={
-                  heroImageUrl
-                    ? '!bg-[#141413] !text-[#f6f4ef] hover:!bg-[#a65c20] hover:!text-[#faf8f4] dark:!bg-[#f3f1ec] dark:!text-[#070709] dark:hover:!bg-[#d9a86c] dark:hover:!text-[#070709]'
-                    : ''
-                }
-              >
-                Explore Visuals
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </EditorialLinkButton>
-              <EditorialLinkButton
-                to="/travels"
-                variant="secondary"
-                className={
-                  heroImageUrl
-                    ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/55 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
-                    : ''
-                }
-              >
-                Read Travels
-              </EditorialLinkButton>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Manually curated Currently strip (location shown only when explicitly enabled) */}
-      {currentlyItems.length > 0 && (
+      {/* Full-viewport Hero + Currently strip */}
+      <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-between">
+        {/* Theme-adaptive Editorial Hero (image shown only when explicitly chosen in Admin Studio) */}
         <section
-          aria-label="Currently"
-          className="border-b border-[var(--border)] bg-[var(--bg-subtle)]"
+          className={`relative flex-1 w-full min-h-[72vh] flex items-center overflow-hidden border-b border-[var(--border)] transition-colors duration-300 ${
+            heroImageUrl
+              ? 'bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
+              : 'bg-[var(--bg)] text-[var(--text)]'
+          }`}
         >
-          <div className="max-w-[1360px] mx-auto px-6 md:px-10 py-8">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
-              {currentlyItems.map((item) => (
-                <div key={item.label} className="space-y-1">
-                  <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
-                    {item.label}
-                  </p>
-                  <p className="text-sm font-medium text-[var(--text)] leading-snug">
-                    {item.value}
-                  </p>
-                </div>
-              ))}
+          {heroImageUrl && (
+            <div className="absolute inset-0">
+              <img
+                src={heroImageUrl}
+                alt={`${siteTitle} hero cover`}
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[50%_25%] opacity-85 dark:opacity-75 transition-opacity duration-300"
+              />
+              {/* Vertical scrim: warm paper in Light Mode, deep obsidian in Dark Mode */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef] via-[#f6f4ef]/75 to-[#f6f4ef]/35 dark:from-[#0a0a0a] dark:via-black/55 dark:to-black/40"
+              />
+              {/* Gentle left-edge readability wash */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/80 via-[#f6f4ef]/30 to-transparent dark:from-black/70 dark:via-black/25 dark:to-transparent"
+              />
             </div>
+          )}
+
+          <div className="relative z-10 w-full max-w-6xl mx-auto px-6 md:px-10 py-16 md:py-24">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
+              className="max-w-4xl space-y-6"
+            >
+              <MetadataLine
+                className={
+                  heroImageUrl
+                    ? '!text-[#4c4841] dark:!text-neutral-300'
+                    : '!text-[var(--text-muted)]'
+                }
+                items={[
+                  'Personal Archive',
+                  currently?.location.visible && currently.location.label
+                    ? currently.location.label
+                    : undefined,
+                  currently?.updatedAt ? `Updated ${formatEditorialDate(currently.updatedAt)}` : undefined,
+                ]}
+              />
+              <h1
+                className={`font-display font-medium text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] tracking-[-0.03em] leading-[0.98] ${
+                  heroImageUrl
+                    ? 'text-[#141413] dark:text-[#f3f1ec]'
+                    : 'text-[var(--text)]'
+                }`}
+              >
+                {siteTitle}
+              </h1>
+              <p
+                className={`text-base sm:text-lg md:text-xl leading-relaxed max-w-2xl ${
+                  heroImageUrl
+                    ? 'text-[#322f2a] dark:text-neutral-300'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {tagline}
+              </p>
+              <div className="pt-3 flex flex-wrap items-center gap-4">
+                <EditorialLinkButton
+                  to="/visuals"
+                  className={
+                    heroImageUrl
+                      ? '!bg-[#141413] !text-[#f6f4ef] hover:!bg-[#a65c20] hover:!text-[#faf8f4] dark:!bg-[#f3f1ec] dark:!text-[#070709] dark:hover:!bg-[#d9a86c] dark:hover:!text-[#070709]'
+                      : ''
+                  }
+                >
+                  Explore Visuals
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </EditorialLinkButton>
+                <EditorialLinkButton
+                  to="/travels"
+                  variant="secondary"
+                  className={
+                    heroImageUrl
+                      ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/55 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
+                      : ''
+                  }
+                >
+                  Read Travels
+                </EditorialLinkButton>
+              </div>
+            </motion.div>
           </div>
         </section>
-      )}
+
+        {/* Manually curated Currently strip (location shown only when explicitly enabled) */}
+        {currentlyItems.length > 0 && (
+          <section
+            aria-label="Currently"
+            className="shrink-0 border-b border-[var(--border)] bg-[var(--bg-subtle)]"
+          >
+            <div className="max-w-6xl mx-auto px-6 md:px-10 py-7">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
+                {currentlyItems.map((item) => (
+                  <div key={item.label} className="space-y-1">
+                    <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
+                      {item.label}
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text)] leading-snug">
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
 
       {/* Calm onboarding empty state if no content is published yet */}
       {!hasAnyArchive && (

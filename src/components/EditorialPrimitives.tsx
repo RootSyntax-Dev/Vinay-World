@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ImageOff } from 'lucide-react';
 
@@ -182,6 +182,130 @@ export function AdaptiveCoverImage({
         }
       />
     </div>
+  );
+}
+
+/**
+ * Orientation-aware editorial detail hero for Journal, Story, and Travel pages:
+ * - Landscape covers (`naturalWidth >= naturalHeight`): aligned `max-w-4xl` header with a
+ *   full-width `aspect-[16/9] max-h-[560px] object-cover object-[50%_22%] rounded-xl` cover below.
+ * - Portrait covers (`naturalHeight > naturalWidth`): balanced 2-column split hero (`max-w-5xl`,
+ *   7-col typography / 5-col `aspect-[3/4] max-h-[560px] object-cover object-top rounded-xl shadow-lg`).
+ */
+export function EditorialDetailHero({
+  backLink,
+  actions,
+  metadataItems,
+  title,
+  subtitle,
+  coverUrl,
+}: {
+  backLink: React.ReactNode;
+  actions?: React.ReactNode;
+  metadataItems: (string | undefined | null)[];
+  title: string;
+  subtitle?: string | null;
+  coverUrl?: string | null;
+}) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    setIsPortrait(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      setIsPortrait(el.naturalHeight > el.naturalWidth);
+    }
+  }, [coverUrl]);
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      setIsPortrait(img.naturalHeight > img.naturalWidth);
+    }
+  };
+
+  const hasCover = Boolean(coverUrl) && !failed;
+  const showSplit = hasCover && isPortrait;
+
+  return (
+    <header
+      className={`mx-auto px-6 sm:px-8 pt-12 md:pt-16 pb-10 transition-all duration-200 ${
+        showSplit ? 'max-w-5xl' : 'max-w-4xl'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        {backLink}
+        {actions}
+      </div>
+
+      {showSplit ? (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center">
+          <div className="md:col-span-7 space-y-5">
+            <MetadataLine items={metadataItems} />
+            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)]">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <div className="md:col-span-5">
+            <div className="w-full aspect-[3/4] max-h-[560px] rounded-xl overflow-hidden shadow-lg bg-[var(--surface)]">
+              <img
+                ref={imgRef}
+                key={coverUrl}
+                src={coverUrl!}
+                alt={title}
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                referrerPolicy="no-referrer"
+                onLoad={handleLoad}
+                onError={() => setFailed(true)}
+                className="block w-full h-full object-cover object-top"
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="space-y-5">
+            <MetadataLine items={metadataItems} />
+            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)] max-w-3xl">
+                {subtitle}
+              </p>
+            )}
+          </div>
+
+          {hasCover && (
+            <div className="mt-8 w-full aspect-[16/9] max-h-[560px] rounded-xl overflow-hidden bg-[var(--surface)]">
+              <img
+                ref={imgRef}
+                key={coverUrl}
+                src={coverUrl!}
+                alt={title}
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                referrerPolicy="no-referrer"
+                onLoad={handleLoad}
+                onError={() => setFailed(true)}
+                className="block w-full h-full object-cover object-[50%_22%]"
+              />
+            </div>
+          )}
+        </>
+      )}
+    </header>
   );
 }
 
