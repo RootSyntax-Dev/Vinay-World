@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { fetchPublicTravelBySlug, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { CinematicFrame, FigureCaption, MetadataLine } from '@/components/EditorialPrimitives';
+import { AdaptiveCoverImage, CinematicFrame, FigureCaption, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -90,7 +90,7 @@ export function TravelDetailPage() {
   return (
     <article className="w-full">
       <ReadingProgressBar />
-      <header className="max-w-[1360px] mx-auto px-6 md:px-10 pt-12 md:pt-16 pb-10 space-y-6">
+      <header className="max-w-4xl mx-auto px-6 sm:px-8 pt-12 md:pt-16 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             to="/travels"
@@ -102,7 +102,7 @@ export function TravelDetailPage() {
           <CopyLinkButton />
         </div>
 
-        <div className="max-w-4xl space-y-4">
+        <div className="space-y-4">
           <MetadataLine
             items={[
               chapter.regionLabel,
@@ -111,14 +111,11 @@ export function TravelDetailPage() {
               formatEditorialDate(chapter.publishedAtIso),
             ]}
           />
-          <h1
-            className="font-display font-medium tracking-[-0.03em] leading-[1.0] text-[var(--text)]"
-            style={{ fontSize: 'clamp(2.75rem, 6vw, 5.25rem)' }}
-          >
+          <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
             {chapter.title}
           </h1>
           {chapter.summary && (
-            <p className="text-lg leading-relaxed text-[var(--text-secondary)] max-w-2xl">
+            <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)] max-w-3xl">
               {chapter.summary}
             </p>
           )}
@@ -126,17 +123,16 @@ export function TravelDetailPage() {
       </header>
 
       {chapter.coverPublicUrl && (
-        <div className="max-w-[1360px] mx-auto px-6 md:px-10 pb-12">
-          <CinematicFrame
+        <div className="max-w-4xl mx-auto px-6 sm:px-8 mt-8 mb-10">
+          <AdaptiveCoverImage
             src={chapter.coverPublicUrl}
             alt={chapter.title}
-            aspectClass="aspect-[21/9]"
             priority
           />
         </div>
       )}
 
-      <div className="max-w-[1360px] mx-auto px-6 md:px-10 py-10 space-y-14">
+      <div className={`max-w-4xl mx-auto px-6 sm:px-8 pb-16 space-y-14 ${chapter.coverPublicUrl ? '' : 'mt-10'}`}>
         {blocks.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">
             No story blocks have been added to this published chapter yet.
@@ -145,7 +141,7 @@ export function TravelDetailPage() {
           blocks.map((block) => {
             if (block.type === 'prose') {
               return (
-                <div key={block.id} className="max-w-[68ch] mx-auto">
+                <div key={block.id} className="max-w-3xl">
                   <SafeMarkdown content={block.content} />
                 </div>
               );

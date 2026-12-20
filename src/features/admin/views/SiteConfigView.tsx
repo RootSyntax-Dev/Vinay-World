@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
-import { getSiteConfigPublic, saveSiteConfigPublic } from '@/lib/adminRepository';
+import { getSiteConfigPublic, listMediaAssets, saveSiteConfigPublic } from '@/lib/adminRepository';
 import { isSafeCoarseLocationLabel } from '@/lib/validators';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
@@ -14,12 +14,15 @@ import {
   ToastBanner,
   UnsavedIndicator,
 } from '../components/AdminPrimitives';
-import type { LocationPrecision } from '@/types/admin';
+import { CoverMediaPicker } from '../components/CoverMediaPicker';
+import type { AdminMediaRecord, LocationPrecision } from '@/types/admin';
 
 interface SiteFormState {
   siteTitle: string;
   tagline: string;
   defaultTheme: 'dark' | 'light';
+  heroMediaId: string | null;
+  heroPublicUrl: string | null;
   featuredRefsText: string;
   listening: string;
   watching: string;
@@ -34,6 +37,8 @@ const DEFAULT_FORM: SiteFormState = {
   siteTitle: 'Vinay.World',
   tagline: '',
   defaultTheme: 'dark',
+  heroMediaId: null,
+  heroPublicUrl: null,
   featuredRefsText: '',
   listening: '',
   watching: '',
@@ -49,6 +54,7 @@ export function SiteConfigView() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exists, setExists] = useState(false);
+  const [media, setMedia] = useState<AdminMediaRecord[]>([]);
   const [form, setForm] = useState<SiteFormState>(DEFAULT_FORM);
   const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(DEFAULT_FORM));
   const [saving, setSaving] = useState(false);
@@ -59,12 +65,31 @@ export function SiteConfigView() {
     setLoading(true);
     setLoadError(null);
     try {
-      const cfg = await getSiteConfigPublic();
+      const [cfg, mediaList] = await Promise.all([
+        getSiteConfigPublic(),
+        listMediaAssets(),
+      ]);
+      setMedia(mediaList);
       if (cfg) {
+        const matchedHero =
+          cfg.heroMediaId
+            ? mediaList.find(
+                (m) =>
+                  m.id === cfg.heroMediaId &&
+                  m.status === 'active' &&
+                  m.visibility === 'published' &&
+                  m.mediaType === 'image'
+              )
+            : null;
+        const resolvedHeroUrl =
+          cfg.heroPublicUrl || matchedHero?.publicUrl || matchedHero?.secure_url || null;
+
         const next: SiteFormState = {
           siteTitle: cfg.siteTitle,
           tagline: cfg.tagline,
           defaultTheme: cfg.defaultTheme,
+          heroMediaId: cfg.heroMediaId ?? null,
+          heroPublicUrl: resolvedHeroUrl,
           featuredRefsText: cfg.featuredRefs.join('\n'),
           listening: cfg.currently.listening,
           watching: cfg.currently.watching,
@@ -118,6 +143,8 @@ export function SiteConfigView() {
           siteTitle: form.siteTitle,
           tagline: form.tagline,
           defaultTheme: form.defaultTheme,
+          heroMediaId: form.heroMediaId,
+          heroPublicUrl: form.heroPublicUrl,
           featuredRefs,
           currently: {
             listening: form.listening,
@@ -218,6 +245,20 @@ export function SiteConfigView() {
                 </select>
               </AdminField>
             </div>
+            <CoverMediaPicker
+              media={media}
+              mediaId={form.heroMediaId}
+              publicUrl={form.heroPublicUrl}
+              label="Homepage Hero Cover Media"
+              hint="Explicit only · never auto-switches"
+              emptyLabel="None / Default Minimal Backdrop"
+              noneOptionTitle="None / Default Minimal Backdrop"
+              noneOptionDescription="Render a clean typographic Paper (light) or Obsidian (dark) hero."
+              showPreview={false}
+              onChange={(heroMediaId, heroPublicUrl) =>
+                setForm({ ...form, heroMediaId, heroPublicUrl })
+              }
+            />
             <AdminField
               label="Featured References"
               hint="Up to 8 lines (e.g., travels/my-slug)"
@@ -347,20 +388,39 @@ export function SiteConfigView() {
             <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
               Live Homepage Preview
             </p>
-            <div className="bg-[#070709] text-[#f3f1ec] p-6 space-y-3 border border-white/10">
-              <p className="font-mono text-[10px] tracking-[0.08em] text-neutral-400">
-                Personal Archive
-                {form.locationVisible && form.locationPrecision !== 'hidden' && form.locationLabel
-                  ? ` · ${form.locationLabel}`
-                  : ''}
-              </p>
-              <h3 className="font-display text-4xl font-medium tracking-[-0.03em]">
-                {form.siteTitle || 'Vinay.World'}
-              </h3>
-              <p className="text-sm leading-relaxed text-neutral-300">
-                {form.tagline || 'Your homepage tagline will appear here.'}
-              </p>
+            <div className="relative overflow-hidden border border-[var(--border)] bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec] min-h-[190px] flex items-end p-6">
+              {form.heroPublicUrl && (
+                <>
+                  <img
+                    src={form.heroPublicUrl}
+                    alt="Hero preview"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover object-[50%_22%] opacity-85 dark:opacity-75"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef] via-[#f6f4ef]/80 to-[#f6f4ef]/35 dark:from-[#0a0a0a] dark:via-black/60 dark:to-black/45"
+                  />
+                </>
+              )}
+              <div className="relative z-10 space-y-2">
+                <p className="font-mono text-[10px] tracking-[0.08em] text-[#4c4841] dark:text-neutral-300">
+                  Personal Archive
+                  {form.locationVisible && form.locationPrecision !== 'hidden' && form.locationLabel
+                    ? ` · ${form.locationLabel}`
+                    : ''}
+                </p>
+                <h3 className="font-display text-4xl font-medium tracking-[-0.03em]">
+                  {form.siteTitle || 'Vinay.World'}
+                </h3>
+                <p className="text-sm leading-relaxed text-[#322f2a] dark:text-neutral-300">
+                  {form.tagline || 'Your homepage tagline will appear here.'}
+                </p>
+              </div>
             </div>
+            <p className="font-mono text-[10px] text-[var(--text-muted)]">
+              Hero backdrop: {form.heroPublicUrl ? 'Explicitly selected image' : 'Minimal typographic backdrop'}
+            </p>
 
             <div className="space-y-3 border-t border-[var(--border)] pt-4">
               <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
@@ -409,6 +469,7 @@ export function SiteConfigView() {
           <div className="space-y-1.5 text-xs font-mono text-[var(--text-secondary)]">
             <p>Title: {form.siteTitle}</p>
             <p>Theme: {form.defaultTheme}</p>
+            <p>Hero Cover: {form.heroMediaId || form.heroPublicUrl ? 'Selected image' : 'Minimal backdrop (none)'}</p>
             <p>
               Location:{' '}
               {form.locationVisible && form.locationPrecision !== 'hidden'

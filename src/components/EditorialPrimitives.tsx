@@ -116,6 +116,84 @@ export function CinematicFrame({
   );
 }
 
+/**
+ * Adaptive article/story cover frame:
+ * - Portrait or tall images (height/width > 1.05) display uncropped inside a balanced
+ *   framed container (`max-h-[72vh] w-auto mx-auto object-contain`) so faces/subjects are never cut off.
+ * - Landscape and square images use a responsive wide frame (`aspect-[16/10] sm:aspect-[16/9] max-h-[620px]`)
+ *   with upper-focal-point bias (`object-cover object-[50%_18%]`).
+ */
+export function AdaptiveCoverImage({
+  src,
+  alt,
+  className = '',
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  priority?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      setIsPortrait(img.naturalHeight / img.naturalWidth > 1.05);
+    }
+  };
+
+  if (failed) {
+    return (
+      <div
+        className={`w-full aspect-[16/9] max-h-[520px] flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] ${className}`}
+      >
+        <ImageOff className="w-5 h-5" aria-hidden="true" />
+        <span className="font-mono text-xs">{alt}</span>
+      </div>
+    );
+  }
+
+  if (isPortrait) {
+    return (
+      <div
+        className={`w-full bg-[var(--bg-subtle)] border border-[var(--border)] p-3 sm:p-5 flex items-center justify-center ${className}`}
+      >
+        <img
+          src={src}
+          alt={alt}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding={priority ? 'sync' : 'async'}
+          fetchPriority={priority ? 'high' : undefined}
+          referrerPolicy="no-referrer"
+          onLoad={handleLoad}
+          onError={() => setFailed(true)}
+          className="max-h-[72vh] w-auto max-w-full mx-auto object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[620px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] ${className}`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding={priority ? 'sync' : 'async'}
+        fetchPriority={priority ? 'high' : undefined}
+        referrerPolicy="no-referrer"
+        onLoad={handleLoad}
+        onError={() => setFailed(true)}
+        className="w-full h-full object-cover object-[50%_18%]"
+      />
+    </div>
+  );
+}
+
 export function FigureCaption({ text, className = '' }: { text: string; className?: string }) {
   return (
     <figcaption

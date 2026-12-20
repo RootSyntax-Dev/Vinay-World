@@ -167,11 +167,21 @@ export async function getSiteConfigPublic(): Promise<AdminSiteConfigPublic | nul
       loc.precision === 'custom'
         ? loc.precision
         : 'hidden';
+    const rawFeatured = asStringArray(d.featuredRefs);
+    const heroMarker = rawFeatured.find((r) => r.startsWith('heroMedia:'));
+    const featuredRefs = rawFeatured.filter((r) => !r.startsWith('heroMedia:'));
+    const heroMediaId =
+      asOptString(d.heroMediaId) ??
+      (heroMarker ? heroMarker.slice('heroMedia:'.length).trim() || null : null);
+    const heroPublicUrl = asOptString(d.heroPublicUrl);
+
     return {
       siteTitle: asString(d.siteTitle, 'Vinay.World'),
       tagline: asString(d.tagline),
       defaultTheme: d.defaultTheme === 'light' ? 'light' : 'dark',
-      featuredRefs: asStringArray(d.featuredRefs),
+      heroMediaId,
+      heroPublicUrl,
+      featuredRefs,
       currently: {
         listening: asString(cur.listening),
         watching: asString(cur.watching),
@@ -206,11 +216,17 @@ export async function saveSiteConfigPublic(
 
   const precision = input.currently.location.precision;
   const visible = precision === 'hidden' ? false : input.currently.location.visible;
-  const payloadFields = {
+  const cleanHeroMediaId = input.heroMediaId?.trim() || null;
+  const cleanHeroPublicUrl = assertOptionalHttps(input.heroPublicUrl, 'Hero cover URL');
+  const cleanFeaturedRefs = input.featuredRefs
+    .map((r) => r.trim())
+    .filter((r) => Boolean(r) && !r.startsWith('heroMedia:'))
+    .slice(0, 8);
+
+  const basePayload = {
     siteTitle: title,
     tagline: input.tagline.trim(),
     defaultTheme: input.defaultTheme,
-    featuredRefs: input.featuredRefs.map((r) => r.trim()).filter(Boolean).slice(0, 8),
     currently: {
       listening: input.currently.listening.trim().slice(0, 160),
       watching: input.currently.watching.trim().slice(0, 160),
@@ -226,17 +242,54 @@ export async function saveSiteConfigPublic(
     updatedAt: serverTimestamp(),
   };
 
+  const fullPayload = {
+    ...basePayload,
+    heroMediaId: cleanHeroMediaId,
+    heroPublicUrl: cleanHeroPublicUrl,
+    featuredRefs: cleanFeaturedRefs,
+  };
+
   try {
     if (exists) {
-      await updateDoc(doc(db, 'siteConfig', 'public'), payloadFields);
+      await updateDoc(doc(db, 'siteConfig', 'public'), fullPayload);
     } else {
       await setDoc(doc(db, 'siteConfig', 'public'), {
-        ...payloadFields,
+        ...fullPayload,
         ownerId: ownerUid,
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'siteConfig/public');
+    // Graceful compatibility fallback if updated firestore.rules for heroMediaId/heroPublicUrl
+    // have not been deployed yet: store the explicit hero selection inside existing featuredRefs.
+    const isPermError =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: string }).code === 'permission-denied';
+    if (!isPermError) {
+      handleFirestoreError(error, OperationType.WRITE, 'siteConfig/public');
+    }
+
+    const fallbackRefs = cleanHeroMediaId
+      ? [`heroMedia:${cleanHeroMediaId}`, ...cleanFeaturedRefs].slice(0, 8)
+      : cleanFeaturedRefs;
+    const compatPayload = {
+      ...basePayload,
+      featuredRefs: fallbackRefs,
+    };
+
+    try {
+      if (exists) {
+        await updateDoc(doc(db, 'siteConfig', 'public'), compatPayload);
+      } else {
+        await setDoc(doc(db, 'siteConfig', 'public'), {
+          ...compatPayload,
+          ownerId: ownerUid,
+        });
+      }
+    } catch (fallbackErr) {
+      handleFirestoreError(fallbackErr, OperationType.WRITE, 'siteConfig/public');
+    }
   }
 }
 

@@ -2,6 +2,8 @@ export interface PublicSiteConfig {
   siteTitle: string;
   tagline: string;
   defaultTheme: 'dark' | 'light';
+  heroMediaId?: string | null;
+  heroPublicUrl?: string | null;
   featuredRefs: string[];
   currently: {
     listening: string;

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { EDITORIAL_EASE } from '@/components/EditorialPrimitives';
 import { EditorialButton } from '@/components/EditorialButton';
+import { CoverMediaPicker } from './CoverMediaPicker';
 import type { AdminMediaRecord, Visibility } from '@/types/admin';
 
 export const ADMIN_INPUT_CLASS =
@@ -263,54 +264,37 @@ export function PublishedCoverPicker({
   mediaId,
   publicUrl,
   onChange,
+  label,
+  hint,
+  emptyLabel,
+  noneOptionTitle,
+  noneOptionDescription,
+  showPreview = true,
 }: {
   media: AdminMediaRecord[];
   mediaId: string | null;
   publicUrl: string | null;
   onChange: (nextMediaId: string | null, nextPublicUrl: string | null) => void;
+  label?: string;
+  hint?: string;
+  emptyLabel?: string;
+  noneOptionTitle?: string;
+  noneOptionDescription?: string;
+  showPreview?: boolean;
 }) {
-  const publishedImages = media.filter(
-    (m) =>
-      m.status === 'active' &&
-      m.visibility === 'published' &&
-      m.mediaType === 'image' &&
-      Boolean(m.publicUrl)
-  );
-
   return (
-    <div className="space-y-2">
-      <AdminField label="Cover Media" hint="Published images only">
-        <select
-          value={mediaId ?? ''}
-          onChange={(e) => {
-            const selected = publishedImages.find((m) => m.id === e.target.value);
-            if (selected) {
-              onChange(selected.id, selected.publicUrl);
-            } else {
-              onChange(null, null);
-            }
-          }}
-          className={ADMIN_SELECT_CLASS}
-        >
-          <option value="">No cover image</option>
-          {publishedImages.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.title} ({m.series})
-            </option>
-          ))}
-        </select>
-      </AdminField>
-      {publicUrl && (
-        <div className="aspect-[16/9] max-w-xs overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
-          <img
-            src={publicUrl}
-            alt="Selected cover preview"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-        </div>
-      )}
-    </div>
+    <CoverMediaPicker
+      media={media}
+      mediaId={mediaId}
+      publicUrl={publicUrl}
+      onChange={onChange}
+      label={label}
+      hint={hint}
+      emptyLabel={emptyLabel}
+      noneOptionTitle={noneOptionTitle}
+      noneOptionDescription={noneOptionDescription}
+      showPreview={showPreview}
+    />
   );
 }
 

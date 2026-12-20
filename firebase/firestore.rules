@@ -99,11 +99,13 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidSiteConfigPublic(data) {
       return data.keys().hasAll(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'ownerId', 'updatedAt'])
-        && data.keys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'heroMediaId', 'heroPublicUrl', 'currently', 'featuredRefs', 'ownerId', 'updatedAt'])
         && data.ownerId is string && isValidId(data.ownerId)
         && data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 80
         && data.tagline is string && data.tagline.size() <= 280
         && data.defaultTheme in ['dark', 'light']
+        && isOptionalString(data, 'heroMediaId', 128)
+        && isOptionalHttpsUrlOrNull(data, 'heroPublicUrl')
         && data.featuredRefs is list && data.featuredRefs.size() <= 8
         && (data.featuredRefs.size() == 0 || (data.featuredRefs[0] is string && data.featuredRefs[0].size() <= 200))
         && data.currently is map
@@ -398,7 +400,7 @@ service cloud.firestore {
         && isValidSiteConfigPublic(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'currently', 'featuredRefs', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['siteTitle', 'tagline', 'defaultTheme', 'heroMediaId', 'heroPublicUrl', 'currently', 'featuredRefs', 'updatedAt']);
       allow delete: if false;
     }
 

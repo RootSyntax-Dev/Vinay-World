@@ -429,7 +429,7 @@ export function PostsAdminView() {
                     src={form.coverPublicUrl}
                     alt={form.title || 'Preview'}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-[50%_18%]"
                   />
                 </div>
               )}

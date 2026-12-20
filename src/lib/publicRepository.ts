@@ -226,11 +226,24 @@ export async function fetchPublicSiteConfig(): Promise<PublicSiteConfig | null> 
       ? location.precision
       : 'hidden';
     const isLocVisible = location.visible === true && precision !== 'hidden';
+    const rawFeatured = stringList(data.featuredRefs);
+    const heroMarker = rawFeatured.find((r) => r.startsWith('heroMedia:'));
+    const featuredRefs = rawFeatured.filter((r) => !r.startsWith('heroMedia:'));
+    const explicitHeroId =
+      typeof data.heroMediaId === 'string' && data.heroMediaId.trim()
+        ? data.heroMediaId.trim()
+        : heroMarker
+          ? heroMarker.slice('heroMedia:'.length).trim() || null
+          : null;
+    const explicitHeroUrl = safeUrl(data.heroPublicUrl);
+
     return {
       siteTitle: typeof data.siteTitle === 'string' ? data.siteTitle : 'Vinay.World',
       tagline: typeof data.tagline === 'string' ? data.tagline : '',
       defaultTheme: data.defaultTheme === 'light' ? 'light' : 'dark',
-      featuredRefs: stringList(data.featuredRefs),
+      heroMediaId: explicitHeroId,
+      heroPublicUrl: explicitHeroUrl,
+      featuredRefs,
       currently: {
         listening: typeof currently.listening === 'string' ? currently.listening : '',
         watching: typeof currently.watching === 'string' ? currently.watching : '',
@@ -481,8 +494,31 @@ export async function fetchHomePayload(): Promise<HomePagePayload> {
       fetchPublicSocials(12),
     ]);
 
+  let resolvedSiteConfig = siteConfig;
+  if (siteConfig?.heroMediaId && !siteConfig.heroPublicUrl) {
+    const inLoaded = media.find((m) => m.id === siteConfig.heroMediaId && m.mediaType === 'image');
+    if (inLoaded) {
+      resolvedSiteConfig = { ...siteConfig, heroPublicUrl: inLoaded.publicUrl };
+    } else {
+      try {
+        const heroSnap = await getDoc(doc(db, 'media', siteConfig.heroMediaId));
+        if (heroSnap.exists()) {
+          const d = heroSnap.data();
+          if (d.visibility === 'published' && d.status === 'active') {
+            const mapped = mapMedia(heroSnap.id, d);
+            if (mapped && mapped.mediaType === 'image') {
+              resolvedSiteConfig = { ...siteConfig, heroPublicUrl: mapped.publicUrl };
+            }
+          }
+        }
+      } catch {
+        // Leave heroPublicUrl unset if selected media is no longer public/accessible.
+      }
+    }
+  }
+
   return {
-    siteConfig,
+    siteConfig: resolvedSiteConfig,
     featuredPosts: posts.filter((p) => p.featured).slice(0, 3).length > 0
       ? posts.filter((p) => p.featured).slice(0, 3)
       : posts.slice(0, 3),

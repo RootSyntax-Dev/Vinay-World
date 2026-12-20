@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
-import heroBackdrop from '@/assets/images/hero_alpine_dusk_1797660017556.jpg';
 import { fetchHomePayload, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import {
@@ -82,10 +81,7 @@ export function HomePage() {
       : null,
   ].filter((item): item is { label: string; value: string } => item !== null);
 
-  const heroImageUrl =
-    featuredTravels[0]?.coverPublicUrl ||
-    featuredMedia.find((m) => m.mediaType === 'image')?.publicUrl ||
-    heroBackdrop;
+  const heroImageUrl = siteConfig?.heroPublicUrl || null;
 
   const hasAnyArchive =
     featuredPosts.length > 0 ||
@@ -97,23 +93,37 @@ export function HomePage() {
 
   return (
     <div className="w-full">
-      {/* Cinematic full-bleed hero */}
-      <section className="relative w-full min-h-[78vh] max-h-[860px] flex items-end overflow-hidden bg-[#070709] text-[#f3f1ec]">
-        <div className="absolute inset-0">
-          <img
-            src={heroImageUrl}
-            alt={`${siteTitle} hero plate`}
-            loading="eager"
-            decoding="sync"
-            fetchPriority="high"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center opacity-70"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#070709] via-[#070709]/45 to-[#070709]/25"
-          />
-        </div>
+      {/* Theme-adaptive Editorial Hero (image shown only when explicitly chosen in Admin Studio) */}
+      <section
+        className={`relative w-full flex items-end overflow-hidden border-b border-[var(--border)] transition-colors duration-300 ${
+          heroImageUrl
+            ? 'min-h-[76vh] max-h-[840px] bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
+            : 'min-h-[58vh] md:min-h-[66vh] bg-[var(--bg)] text-[var(--text)]'
+        }`}
+      >
+        {heroImageUrl && (
+          <div className="absolute inset-0">
+            <img
+              src={heroImageUrl}
+              alt={`${siteTitle} hero cover`}
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_22%] opacity-85 dark:opacity-75 transition-opacity duration-300"
+            />
+            {/* Vertical scrim: warm paper in Light Mode, deep obsidian in Dark Mode */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef] via-[#f6f4ef]/80 to-[#f6f4ef]/35 dark:from-[#0a0a0a] dark:via-black/60 dark:to-black/45"
+            />
+            {/* Gentle left-edge readability wash */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/80 via-[#f6f4ef]/30 to-transparent dark:from-black/75 dark:via-black/30 dark:to-transparent"
+            />
+          </div>
+        )}
 
         <div className="relative z-10 w-full max-w-[1360px] mx-auto px-6 md:px-10 pt-24 pb-16 md:pb-20">
           <motion.div
@@ -123,7 +133,11 @@ export function HomePage() {
             className="max-w-4xl space-y-6"
           >
             <MetadataLine
-              className="!text-neutral-300"
+              className={
+                heroImageUrl
+                  ? '!text-[#4c4841] dark:!text-neutral-300'
+                  : '!text-[var(--text-muted)]'
+              }
               items={[
                 'Personal Archive',
                 currently?.location.visible && currently.location.label
@@ -133,18 +147,32 @@ export function HomePage() {
               ]}
             />
             <h1
-              className="font-display font-medium tracking-[-0.03em] leading-[0.96] text-[#f3f1ec]"
+              className={`font-display font-medium tracking-[-0.03em] leading-[0.96] ${
+                heroImageUrl
+                  ? 'text-[#141413] dark:text-[#f3f1ec]'
+                  : 'text-[var(--text)]'
+              }`}
               style={{ fontSize: 'clamp(3.25rem, 8vw, 6.75rem)' }}
             >
               {siteTitle}
             </h1>
-            <p className="text-base sm:text-lg leading-relaxed text-neutral-300 max-w-2xl">
+            <p
+              className={`text-base sm:text-lg leading-relaxed max-w-2xl ${
+                heroImageUrl
+                  ? 'text-[#322f2a] dark:text-neutral-300'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
               {tagline}
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-4">
               <EditorialLinkButton
                 to="/visuals"
-                className="!bg-[#f3f1ec] !text-[#070709] hover:!bg-[#d9a86c] hover:!text-[#070709]"
+                className={
+                  heroImageUrl
+                    ? '!bg-[#141413] !text-[#f6f4ef] hover:!bg-[#a65c20] hover:!text-[#faf8f4] dark:!bg-[#f3f1ec] dark:!text-[#070709] dark:hover:!bg-[#d9a86c] dark:hover:!text-[#070709]'
+                    : ''
+                }
               >
                 Explore Visuals
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -152,7 +180,11 @@ export function HomePage() {
               <EditorialLinkButton
                 to="/travels"
                 variant="secondary"
-                className="!border-white/30 !text-[#f3f1ec] hover:!border-[#d9a86c] hover:!text-[#d9a86c]"
+                className={
+                  heroImageUrl
+                    ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/55 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
+                    : ''
+                }
               >
                 Read Travels
               </EditorialLinkButton>

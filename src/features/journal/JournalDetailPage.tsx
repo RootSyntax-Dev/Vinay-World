@@ -6,7 +6,7 @@ import {
   formatEditorialDate,
 } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
-import { CinematicFrame, MetadataLine } from '@/components/EditorialPrimitives';
+import { AdaptiveCoverImage, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
@@ -48,10 +48,10 @@ export function JournalDetailPage() {
   }
 
   return (
-    <article className="w-full">
+    <article className="w-full max-w-4xl mx-auto px-6 sm:px-8 pt-12 md:pt-16 pb-16">
       <ReadingProgressBar />
 
-      <header className="max-w-[780px] mx-auto px-6 pt-12 md:pt-16 pb-10 space-y-6">
+      <header className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             to="/journal"
@@ -71,32 +71,28 @@ export function JournalDetailPage() {
           ]}
         />
 
-        <h1
-          className="font-display font-medium tracking-[-0.025em] leading-[1.06] text-[var(--text)]"
-          style={{ fontSize: 'clamp(2.5rem, 5.2vw, 4.25rem)' }}
-        >
+        <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
           {entry.title}
         </h1>
 
         {entry.excerpt && (
-          <p className="font-display italic text-xl sm:text-2xl leading-snug text-[var(--text-secondary)]">
+          <p className="font-display italic text-lg sm:text-xl leading-relaxed text-[var(--text-secondary)] max-w-3xl">
             {entry.excerpt}
           </p>
         )}
       </header>
 
       {entry.coverPublicUrl && (
-        <div className="max-w-[1040px] mx-auto px-6 pb-12">
-          <CinematicFrame
+        <div className="mt-8 mb-10">
+          <AdaptiveCoverImage
             src={entry.coverPublicUrl}
             alt={entry.title}
-            aspectClass="aspect-[16/9]"
             priority
           />
         </div>
       )}
 
-      <div className="max-w-[780px] mx-auto px-6 py-4">
+      <div className={`max-w-3xl ${entry.coverPublicUrl ? '' : 'mt-10'}`}>
         <SafeMarkdown content={entry.bodyMarkdown || entry.excerpt} />
 
         {entry.tags.length > 0 && (
