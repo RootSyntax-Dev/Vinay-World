@@ -158,7 +158,7 @@ export function HomePage() {
           </div>
         )}
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 w-full py-12 sm:py-16 lg:py-20">
+        <div className="relative z-10 max-w-[1360px] mx-auto px-6 md:px-10 w-full py-12 sm:py-16 lg:py-20">
           {showPortraitHero && heroImageUrl ? (
             /* Case A: Portrait / Vertical Hero — Balanced 2-Column Editorial Split */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
@@ -288,16 +288,21 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Below-the-fold Metadata Strip (hidden until scroll; aligned to Hero container) */}
+      {/* Below-the-fold Metadata Strip (hidden until scroll; aligned to Navbar & Featured Stories container) */}
       {currentlyItems.length > 0 && (
         <section
           aria-label="Currently"
-          className="border-t border-b border-[var(--border)] bg-[var(--bg-subtle)]"
+          className="w-full border-t border-b border-[var(--border)] bg-[var(--bg-subtle)]"
         >
-          <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 w-full py-10">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8">
-              {currentlyItems.map((item) => (
-                <div key={item.label} className="space-y-1.5">
+          <div className="max-w-[1360px] mx-auto px-6 md:px-10 w-full py-10">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 lg:gap-8 w-full">
+              {currentlyItems.map((item, idx) => (
+                <div
+                  key={item.label}
+                  className={`space-y-1.5 ${
+                    idx === currentlyItems.length - 1 ? 'lg:text-right' : ''
+                  }`}
+                >
                   <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
                     {item.label}
                   </p>
