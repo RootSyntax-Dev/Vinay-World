@@ -39,6 +39,12 @@ export function HomePage() {
     'none'
   );
 
+  const applyHeroOrientation = (width: number, height: number) => {
+    if (width > 0 && height > 0) {
+      setHeroOrientation(height > width ? 'portrait' : 'landscape');
+    }
+  };
+
   useEffect(() => {
     if (!heroImageUrl) {
       setHeroOrientation('none');
@@ -127,9 +133,9 @@ export function HomePage() {
 
   return (
     <div className="w-full">
-      {/* Full-Screen Above-the-Fold Hero (occupies 100% of initial viewport below the 4rem navbar) */}
+      {/* Full-Screen Above-the-Fold Hero (strictly fills viewport minus 4rem sticky header) */}
       <section
-        className={`relative w-full min-h-[calc(100vh-4rem)] [@supports(height:100dvh)]:min-h-[calc(100dvh-4rem)] flex items-center overflow-hidden transition-colors duration-300 ${
+        className={`relative w-full min-h-[calc(100dvh-4rem)] flex items-center overflow-hidden transition-colors duration-300 ${
           showLandscapeHero
             ? 'bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec]'
             : 'bg-[var(--bg)] text-[var(--text)]'
@@ -139,13 +145,17 @@ export function HomePage() {
         {showLandscapeHero && heroImageUrl && (
           <div className="absolute inset-0">
             <img
+              key={heroImageUrl}
               src={heroImageUrl}
               alt={`${siteTitle} hero cover`}
               loading="eager"
               decoding="sync"
               fetchPriority="high"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-[50%_25%] opacity-90 dark:opacity-80 transition-opacity duration-500"
+              onLoad={(e) =>
+                applyHeroOrientation(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)
+              }
+              className="w-full h-full object-cover object-[50%_20%] opacity-90 dark:opacity-80 transition-opacity duration-500"
             />
             <div
               aria-hidden="true"
@@ -204,12 +214,19 @@ export function HomePage() {
               >
                 <div className="w-full max-w-md lg:max-w-full mx-auto aspect-[3/4] max-h-[72vh] rounded-2xl overflow-hidden shadow-2xl border border-black/10 dark:border-white/10 bg-[var(--surface)]">
                   <img
+                    key={heroImageUrl}
                     src={heroImageUrl}
                     alt={`${siteTitle} hero cover`}
                     loading="eager"
                     decoding="sync"
                     fetchPriority="high"
                     referrerPolicy="no-referrer"
+                    onLoad={(e) =>
+                      applyHeroOrientation(
+                        e.currentTarget.naturalWidth,
+                        e.currentTarget.naturalHeight
+                      )
+                    }
                     className="block w-full h-full object-cover object-top"
                   />
                 </div>
@@ -288,22 +305,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Below-the-fold Metadata Strip (hidden until scroll; aligned to Navbar & Featured Stories container) */}
+      {/* Below-the-fold Metadata Ledger (hidden until scroll; aligned edge-to-edge with Navbar & sections) */}
       {currentlyItems.length > 0 && (
         <section
           aria-label="Currently"
           className="w-full border-t border-b border-[var(--border)] bg-[var(--bg-subtle)]"
         >
           <div className="max-w-[1360px] mx-auto px-6 md:px-10 w-full py-10">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 lg:gap-8 w-full">
-              {currentlyItems.map((item, idx) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 lg:gap-0 lg:divide-x lg:divide-[var(--border)] w-full">
+              {currentlyItems.map((item) => (
                 <div
                   key={item.label}
-                  className={`space-y-1.5 ${
-                    idx === currentlyItems.length - 1 ? 'lg:text-right' : ''
-                  }`}
+                  className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-1.5 min-w-0"
                 >
-                  <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--text-muted)] uppercase">
+                  <p className="font-mono text-[10px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
                     {item.label}
                   </p>
                   <p className="text-sm sm:text-base font-medium text-[var(--text)] leading-snug">
