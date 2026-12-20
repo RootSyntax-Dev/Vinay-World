@@ -155,15 +155,25 @@ export function HomePage() {
               onLoad={(e) =>
                 applyHeroOrientation(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)
               }
-              className="w-full h-full object-cover object-[50%_20%] opacity-90 dark:opacity-80 transition-opacity duration-500"
+              className="w-full h-full object-cover object-[50%_20%] opacity-95 dark:opacity-80 transition-opacity duration-500"
+            />
+            {/* Light theme scrim: nuanced gradient so the photograph stays rich and clear */}
+            <div
+              aria-hidden="true"
+              className="dark:hidden absolute inset-0 bg-gradient-to-b from-[#f6f4ef]/65 via-[#f6f4ef]/45 to-[#f6f4ef]/75 md:bg-gradient-to-r md:from-[#f6f4ef]/78 md:via-[#f6f4ef]/42 md:to-[#f6f4ef]/10"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#f6f4ef]/95 via-[#f6f4ef]/65 to-[#f6f4ef]/15 dark:from-[#070709]/92 dark:via-[#070709]/58 dark:to-transparent"
+              className="dark:hidden absolute inset-0 bg-gradient-to-t from-[#f6f4ef]/30 via-transparent to-[#f6f4ef]/10"
+            />
+            {/* Dark theme scrim: rich obsidian readability gradient */}
+            <div
+              aria-hidden="true"
+              className="hidden dark:block absolute inset-0 bg-gradient-to-r from-[#070709]/92 via-[#070709]/58 to-transparent"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#f6f4ef]/75 via-transparent to-[#f6f4ef]/20 dark:from-[#070709]/70 dark:via-transparent dark:to-[#070709]/25"
+              className="hidden dark:block absolute inset-0 bg-gradient-to-t from-[#070709]/70 via-transparent to-[#070709]/25"
             />
           </div>
         )}
@@ -243,7 +253,7 @@ export function HomePage() {
               <MetadataLine
                 className={
                   showLandscapeHero
-                    ? '!text-[#4c4841] dark:!text-neutral-300'
+                    ? '!text-[#1c1b18] font-medium dark:!text-neutral-300 dark:font-normal'
                     : '!text-[var(--text-muted)]'
                 }
                 items={[
@@ -268,7 +278,7 @@ export function HomePage() {
               <p
                 className={`text-lg sm:text-xl lg:text-2xl max-w-2xl leading-relaxed ${
                   showLandscapeHero
-                    ? 'text-[#2f2c27] dark:text-neutral-200'
+                    ? 'text-[#1c1b18] font-medium dark:text-neutral-200 dark:font-normal'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -293,7 +303,7 @@ export function HomePage() {
                   size="lg"
                   className={
                     showLandscapeHero
-                      ? '!border-[#141413]/30 !text-[#141413] bg-[#f6f4ef]/60 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
+                      ? '!border-[#141413]/45 !text-[#141413] bg-[#f6f4ef]/80 backdrop-blur-[2px] hover:!border-[#a65c20] hover:!text-[#a65c20] dark:!border-white/30 dark:!text-[#f3f1ec] dark:bg-black/25 dark:hover:!border-[#d9a86c] dark:hover:!text-[#d9a86c]'
                       : ''
                   }
                 >
