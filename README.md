@@ -8,6 +8,9 @@ A personal digital archive, lifestyle journal, travelogue, culture curation spac
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-181715?style=flat-square&logo=tailwindcss&logoColor=f3f1ec)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-181715?style=flat-square&logo=firebase&logoColor=d9a441)
 ![Cloudinary](https://img.shields.io/badge/Media-Cloudinary_Unsigned-181715?style=flat-square)
+[![Live Preview](https://img.shields.io/badge/Live_Preview-Render-d9a441?style=flat-square&logo=render&logoColor=181715)](https://vinay-world.onrender.com/)
+
+**Live Preview:** [https://vinay-world.onrender.com/](https://vinay-world.onrender.com/)
 
 ---
 
@@ -87,6 +90,7 @@ Optional checks: `npm run lint`, `npx eslint firebase/firestore.rules`, and `nod
 
 ## Deployment (Render)
 
+- **Live Preview:** [https://vinay-world.onrender.com/](https://vinay-world.onrender.com/)
 - **Build Command:** `npm install && npm run build` (ensure `VITE_CLOUDINARY_*` variables are set at build time).
 - **Start Command:** `npm start` (runs `NODE_ENV=production node server.js` on `0.0.0.0:${PORT:-3000}`).
 - **Firebase Auth:** Add your Render domain (and any custom domain) under **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works on `/admin`.
