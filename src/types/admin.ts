@@ -282,6 +282,25 @@ export interface AdminTrashedItem {
   public_id?: string | null;
 }
 
+export interface AdminSectionSummary {
+  key: string;
+  label: string;
+  description: string;
+  route: string;
+  published: number;
+  draft: number;
+  privateCount: number;
+  total: number;
+}
+
+export interface AdminAttentionItem {
+  id: string;
+  section: string;
+  title: string;
+  issue: string;
+  route: string;
+}
+
 export interface AdminDashboardSnapshot {
   publishedPostsCount: number;
   draftCount: number;
@@ -291,4 +310,6 @@ export interface AdminDashboardSnapshot {
   journalCount: number;
   trashCount: number;
   recentlyUpdated: AdminRecentItem[];
+  sectionSummaries?: AdminSectionSummary[];
+  needsAttention?: AdminAttentionItem[];
 }

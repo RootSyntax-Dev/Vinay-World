@@ -10,7 +10,7 @@ export function SafeMarkdown({
 }) {
   return (
     <div
-      className={`space-y-5 text-[16px] sm:text-[17px] leading-[1.8] text-[var(--text-secondary)] max-w-[68ch] ${className}`}
+      className={`space-y-5 text-[16px] sm:text-[17px] leading-[1.75] text-[var(--text-secondary)] max-w-[68ch] ${className}`}
     >
       <ReactMarkdown
         allowedElements={[
@@ -31,12 +31,12 @@ export function SafeMarkdown({
         ]}
         components={{
           h2: ({ children }) => (
-            <h2 className="pt-6 font-display text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
+            <h2 className="pt-6 font-display text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="pt-4 font-display text-2xl font-medium text-[var(--text)]">
+            <h3 className="pt-4 font-display text-2xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
               {children}
             </h3>
           ),
@@ -45,7 +45,7 @@ export function SafeMarkdown({
               {children}
             </h4>
           ),
-          p: ({ children }) => <p className="leading-[1.8]">{children}</p>,
+          p: ({ children }) => <p className="leading-[1.75]">{children}</p>,
           blockquote: ({ children }) => (
             <blockquote className="my-8 py-6 border-y border-[var(--border)] font-display italic text-2xl sm:text-3xl leading-snug text-[var(--text)]">
               {children}

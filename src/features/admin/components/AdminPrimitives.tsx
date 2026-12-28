@@ -41,11 +41,30 @@ export function VisibilityLabel({
   );
 }
 
-export function UnsavedIndicator({ dirty }: { dirty: boolean }) {
-  if (!dirty) return null;
+export function UnsavedIndicator({
+  dirty,
+  saving = false,
+}: {
+  dirty: boolean;
+  saving?: boolean;
+}) {
+  if (saving) {
+    return (
+      <span className="font-mono text-[11px] tracking-[0.04em] text-[var(--text-secondary)]">
+        Saving…
+      </span>
+    );
+  }
+  if (dirty) {
+    return (
+      <span className="font-mono text-[11px] tracking-[0.04em] text-[var(--accent)]">
+        Unsaved changes · ⌘S
+      </span>
+    );
+  }
   return (
-    <span className="font-mono text-[11px] tracking-[0.04em] text-[var(--accent)]">
-      Unsaved changes
+    <span className="font-mono text-[11px] tracking-[0.04em] text-[var(--text-muted)]">
+      Saved
     </span>
   );
 }
@@ -264,6 +283,8 @@ export function PublishedCoverPicker({
   mediaId,
   publicUrl,
   onChange,
+  onMediaUploaded,
+  defaultSeries,
   label,
   hint,
   emptyLabel,
@@ -275,6 +296,8 @@ export function PublishedCoverPicker({
   mediaId: string | null;
   publicUrl: string | null;
   onChange: (nextMediaId: string | null, nextPublicUrl: string | null) => void;
+  onMediaUploaded?: (record: AdminMediaRecord) => void;
+  defaultSeries?: string;
   label?: string;
   hint?: string;
   emptyLabel?: string;
@@ -288,6 +311,8 @@ export function PublishedCoverPicker({
       mediaId={mediaId}
       publicUrl={publicUrl}
       onChange={onChange}
+      onMediaUploaded={onMediaUploaded}
+      defaultSeries={defaultSeries}
       label={label}
       hint={hint}
       emptyLabel={emptyLabel}

@@ -121,17 +121,14 @@ export function TravelsPage() {
                 No travel chapters match the selected region and year.
               </p>
             ) : (
-              <div className="divide-y divide-[var(--border)]">
+              <div className="space-y-8">
                 {filtered.map((chapter, idx) => {
                   const imageLeft = idx % 2 === 0;
                   return (
-                    <EditorialReveal
-                      key={chapter.id}
-                      className={idx === 0 ? 'pb-14' : 'py-14'}
-                    >
+                    <EditorialReveal key={chapter.id}>
                       <Link
                         to={`/travels/${encodeURIComponent(chapter.slug)}`}
-                        className="group grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+                        className="group grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 p-5 sm:p-7 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 items-center hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
                       >
                         <div
                           className={`lg:col-span-7 ${
@@ -143,10 +140,10 @@ export function TravelsPage() {
                               src={chapter.coverPublicUrl}
                               alt={chapter.title}
                               aspectClass="aspect-[16/10]"
-                              imgClassName="group-hover:scale-[1.03]"
+                              imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                             />
                           ) : (
-                            <div className="aspect-[16/10] bg-[var(--surface)] border border-[var(--border)] flex items-end p-8">
+                            <div className="aspect-[16/10] rounded-lg bg-[var(--surface)] border border-[var(--border)] flex items-end p-8">
                               <MetadataLine
                                 items={[chapter.regionLabel, chapter.countryLabel, chapter.year]}
                               />
@@ -159,15 +156,21 @@ export function TravelsPage() {
                             imageLeft ? 'lg:order-2' : 'lg:order-1'
                           }`}
                         >
-                          <MetadataLine
-                            items={[
-                              chapter.regionLabel,
-                              chapter.countryLabel,
-                              chapter.year,
-                              formatEditorialDate(chapter.publishedAtIso),
-                            ]}
-                          />
-                          <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-[-0.025em] leading-[1.05] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {chapter.year && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                                {chapter.year}
+                              </span>
+                            )}
+                            <MetadataLine
+                              items={[
+                                chapter.regionLabel,
+                                chapter.countryLabel,
+                                formatEditorialDate(chapter.publishedAtIso),
+                              ]}
+                            />
+                          </div>
+                          <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
                             {chapter.title}
                           </h2>
                           {chapter.summary && (
@@ -177,7 +180,7 @@ export function TravelsPage() {
                           )}
                           <span className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-2">
                             Read chapter
-                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                           </span>
                         </div>
                       </Link>

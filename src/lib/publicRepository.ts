@@ -562,6 +562,15 @@ export async function fetchHomePayload(): Promise<HomePagePayload> {
       : culture.slice(0, 4),
     collections: collections.slice(0, 3),
     socials,
+    counts: {
+      posts: posts.length,
+      media: media.length,
+      travels: travels.length,
+      journal: journal.length,
+      culture: culture.length,
+      collections: collections.length,
+      socials: socials.length,
+    },
   };
 }
 
@@ -578,6 +587,6 @@ export function formatEditorialDate(iso?: string): string | null {
 
 export function estimateReadTime(text: string): string {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  const mins = Math.max(1, Math.round(words / 220));
+  const mins = Math.max(1, Math.ceil(words / 200));
   return `${mins} min read`;
 }

@@ -77,23 +77,26 @@ export function CollectionDetailPage() {
             No items have been added to this collection yet.
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {items.map((item, idx) => (
               <EditorialReveal key={item.id} delay={Math.min(idx * 0.03, 0.18)}>
-                <div className="space-y-3 border-t border-[var(--border)] pt-5">
+                <div className="group flex flex-col h-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 p-5 space-y-3 hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200">
                   {item.publicUrl && (
-                    <CinematicFrame
-                      src={item.publicUrl}
-                      alt={item.title}
-                      aspectClass="aspect-[4/3]"
-                      className="mb-4"
-                    />
+                    <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface)] -mx-1 -mt-1 mb-1">
+                      <CinematicFrame
+                        src={item.publicUrl}
+                        alt={item.title}
+                        aspectClass="aspect-[16/10]"
+                        className="!rounded-none"
+                        imgClassName="object-cover object-[50%_20%] group-hover:scale-[1.03] transition-transform duration-500"
+                      />
+                    </div>
                   )}
                   <MetadataLine
                     items={[String(idx + 1).padStart(2, '0'), item.year]}
                   />
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="font-display text-2xl font-medium text-[var(--text)]">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-display text-2xl font-medium leading-snug text-[var(--text)]">
                       {item.title}
                     </h2>
                     {item.externalUrl && (
@@ -102,9 +105,10 @@ export function CollectionDetailPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Open ${item.title}`}
-                        className="text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors shrink-0"
+                        title={`Open ${item.title}`}
+                        className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-amber-500/40 hover:text-[var(--accent)] transition-colors shrink-0"
                       >
-                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
                     )}
                   </div>

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createCollectionShelf,
@@ -13,6 +13,7 @@ import {
   softDeleteRecord,
   updateCollectionShelf,
 } from '@/lib/adminRepository';
+import { estimateReadTime } from '@/lib/publicRepository';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import {
@@ -28,6 +29,7 @@ import {
   VisibilityLabel,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useKeyboardSave } from '../hooks/useKeyboardSave';
 import type {
   AdminCollectionItemRecord,
   AdminCollectionRecord,
@@ -63,13 +65,15 @@ export function CollectionsAdminView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<ShelfForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
+  const [slugCustom, setSlugCustom] = useState(false);
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
-  // Add item inline form
+  // Add / edit item inline form
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [itemTitle, setItemTitle] = useState('');
   const [itemNote, setItemNote] = useState('');
   const [itemYear, setItemYear] = useState('');
@@ -111,6 +115,12 @@ export function CollectionsAdminView() {
     setSelectedId(shelf.id);
     setForm(next);
     setSavedSnap(JSON.stringify(next));
+    setSlugCustom(true);
+    setEditingItemId(null);
+    setItemTitle('');
+    setItemNote('');
+    setItemYear('');
+    setItemUrl('');
     setShelfItems(await listCollectionItems(shelf.id).catch(() => []));
   };
 
@@ -119,11 +129,29 @@ export function CollectionsAdminView() {
     setSelectedId(null);
     setForm(next);
     setSavedSnap(JSON.stringify(next));
+    setSlugCustom(false);
+    setEditingItemId(null);
+    setItemTitle('');
+    setItemNote('');
+    setItemYear('');
+    setItemUrl('');
     setShelfItems([]);
   };
 
   const selected = shelves.find((s) => s.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  const combinedText = useMemo(
+    () =>
+      [form.description, ...shelfItems.map((it) => `${it.title} ${it.note}`)]
+        .filter(Boolean)
+        .join(' '),
+    [form.description, shelfItems]
+  );
+  const wordCount = useMemo(
+    () => combinedText.trim().split(/\s+/).filter(Boolean).length,
+    [combinedText]
+  );
+  const readTimeLabel = useMemo(() => estimateReadTime(combinedText), [combinedText]);
   useUnsavedChangesGuard(dirty);
 
   const requestSwitch = (action: () => void) => {
@@ -134,48 +162,160 @@ export function CollectionsAdminView() {
     action();
   };
 
-  const handleSave = async () => {
-    if (!user) return;
+  const handleSave = async (): Promise<string | null> => {
+    if (!user) return null;
     setBusy(true);
     try {
       const slug = form.slug.trim() || slugify(form.title);
       if (selectedId) {
         await updateCollectionShelf(selectedId, { ...form, slug });
-        setNotice({ kind: 'success', message: 'Collection saved.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(selectedId);
+        return selectedId;
       } else {
         const id = await createCollectionShelf(user.uid, { ...form, slug });
-        setNotice({ kind: 'success', message: 'Created as draft.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(id);
+        return id;
       }
     } catch (err) {
       setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Save failed.' });
+      return null;
     } finally {
       setBusy(false);
     }
   };
 
-  const handleAddItem = async () => {
-    if (!user || !selectedId || !itemTitle.trim()) return;
+  useKeyboardSave(
+    () => {
+      void handleSave();
+    },
+    !busy && Boolean(form.title.trim())
+  );
+
+  const handleSaveAndPublish = async () => {
+    if (dirty || !selectedId) {
+      const savedId = await handleSave();
+      if (!savedId) return;
+    }
+    setPublishOpen(true);
+  };
+
+  const handleMoveShelf = async (shelfId: string, delta: -1 | 1) => {
+    const idx = shelves.findIndex((s) => s.id === shelfId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= shelves.length) return;
+    const reordered = [...shelves];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const a = reordered[idx];
+    const b = reordered[targetIdx];
+    const needsNormalize =
+      reordered.some((s, i) => !Number.isFinite(s.order) || (i > 0 && s.order === reordered[i - 1].order));
+    const toShelfUpdate = (s: AdminCollectionRecord, order: number) => ({
+      slug: s.slug,
+      title: s.title,
+      description: s.description,
+      coverMediaId: s.coverMediaId,
+      coverPublicUrl: s.coverPublicUrl,
+      order,
+    });
     setBusy(true);
     try {
-      await saveCollectionItem(user.uid, selectedId, null, {
+      if (needsNormalize) {
+        await Promise.all(
+          reordered.map((s, i) => {
+            const nextOrder = i * 10;
+            if (s.order === nextOrder) return Promise.resolve();
+            return updateCollectionShelf(s.id, toShelfUpdate(s, nextOrder));
+          })
+        );
+      } else {
+        await Promise.all([
+          updateCollectionShelf(a.id, toShelfUpdate(a, b.order)),
+          updateCollectionShelf(b.id, toShelfUpdate(b, a.order)),
+        ]);
+      }
+      await load(selectedId);
+      setNotice({ kind: 'success', message: 'Shelf order updated.' });
+    } catch (err) {
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Reorder failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetItemForm = () => {
+    setEditingItemId(null);
+    setItemTitle('');
+    setItemNote('');
+    setItemYear('');
+    setItemUrl('');
+  };
+
+  const startEditItem = (it: AdminCollectionItemRecord) => {
+    setEditingItemId(it.id);
+    setItemTitle(it.title);
+    setItemNote(it.note);
+    setItemYear(it.year ?? '');
+    setItemUrl(it.externalUrl ?? '');
+  };
+
+  const handleSaveItem = async () => {
+    if (!user || !selectedId || !itemTitle.trim()) return;
+    const existing = editingItemId ? shelfItems.find((x) => x.id === editingItemId) : null;
+    setBusy(true);
+    try {
+      await saveCollectionItem(user.uid, selectedId, editingItemId, {
         title: itemTitle,
         note: itemNote,
         year: itemYear || null,
         externalUrl: itemUrl || null,
-        mediaId: null,
-        publicUrl: null,
-        order: shelfItems.length * 10,
+        mediaId: existing?.mediaId ?? null,
+        publicUrl: existing?.publicUrl ?? null,
+        order: existing ? existing.order : shelfItems.length * 10,
       });
-      setItemTitle('');
-      setItemNote('');
-      setItemYear('');
-      setItemUrl('');
+      resetItemForm();
       setShelfItems(await listCollectionItems(selectedId));
-      setNotice({ kind: 'success', message: 'Item added to collection.' });
+      setNotice({ kind: 'success', message: existing ? 'Item updated.' : 'Item added to collection.' });
     } catch (err) {
-      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Failed to add item.' });
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Failed to save item.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMoveItem = async (index: number, delta: -1 | 1) => {
+    if (!user || !selectedId) return;
+    const target = index + delta;
+    if (target < 0 || target >= shelfItems.length) return;
+    const a = shelfItems[index];
+    const b = shelfItems[target];
+    setBusy(true);
+    try {
+      await Promise.all([
+        saveCollectionItem(user.uid, selectedId, a.id, {
+          title: a.title,
+          note: a.note,
+          year: a.year,
+          externalUrl: a.externalUrl,
+          mediaId: a.mediaId,
+          publicUrl: a.publicUrl,
+          order: target * 10,
+        }),
+        saveCollectionItem(user.uid, selectedId, b.id, {
+          title: b.title,
+          note: b.note,
+          year: b.year,
+          externalUrl: b.externalUrl,
+          mediaId: b.mediaId,
+          publicUrl: b.publicUrl,
+          order: index * 10,
+        }),
+      ]);
+      setShelfItems(await listCollectionItems(selectedId));
+    } catch (err) {
+      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Reorder failed.' });
     } finally {
       setBusy(false);
     }
@@ -186,6 +326,7 @@ export function CollectionsAdminView() {
     setBusy(true);
     try {
       await deleteCollectionItem(selectedId, itemId);
+      if (editingItemId === itemId) resetItemForm();
       setShelfItems(await listCollectionItems(selectedId));
     } catch (err) {
       setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Delete failed.' });
@@ -249,23 +390,60 @@ export function CollectionsAdminView() {
           {shelves.length === 0 ? (
             <li className="p-5 text-xs text-[var(--text-muted)]">No collections yet.</li>
           ) : (
-            shelves.map((shelf) => (
+            shelves.map((shelf, idx) => (
               <li key={shelf.id}>
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => requestSwitch(() => void selectShelf(shelf))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      requestSwitch(() => void selectShelf(shelf));
+                    }
+                  }}
                   className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                     selectedId === shelf.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <VisibilityLabel visibility={shelf.visibility} />
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                      Order {shelf.order}
-                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <VisibilityLabel visibility={shelf.visibility} />
+                      <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                        #{shelf.order}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Move ${shelf.title} up`}
+                        title="Move up"
+                        disabled={busy || idx === 0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleMoveShelf(shelf.id, -1);
+                        }}
+                        className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${shelf.title} down`}
+                        title="Move down"
+                        disabled={busy || idx === shelves.length - 1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleMoveShelf(shelf.id, 1);
+                        }}
+                        className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                   <p className="text-sm font-medium text-[var(--text)] truncate">{shelf.title}</p>
-                </button>
+                </div>
               </li>
             ))
           )}
@@ -273,17 +451,25 @@ export function CollectionsAdminView() {
 
         <div className="xl:col-span-8 space-y-8">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
-              <UnsavedIndicator dirty={dirty} />
+              <UnsavedIndicator dirty={dirty} saving={busy} />
+              <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                {wordCount} words · {readTimeLabel}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EditorialButton size="sm" disabled={busy || !form.title.trim()} onClick={() => void handleSave()}>
                 {selectedId ? 'Save Changes' : 'Save Draft'}
               </EditorialButton>
-              {selected && selected.visibility !== 'published' && (
-                <EditorialButton variant="secondary" size="sm" disabled={busy || dirty} onClick={() => setPublishOpen(true)}>
-                  Publish...
+              {(!selected || selected.visibility !== 'published') && (
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || !form.title.trim()}
+                  onClick={() => void handleSaveAndPublish()}
+                >
+                  {dirty || !selectedId ? 'Save & Publish' : 'Publish…'}
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
@@ -321,7 +507,7 @@ export function CollectionsAdminView() {
                   setForm({
                     ...form,
                     title: e.target.value,
-                    slug: selectedId ? form.slug : slugify(e.target.value),
+                    slug: slugCustom ? form.slug : slugify(e.target.value),
                   })
                 }
                 className={ADMIN_INPUT_CLASS}
@@ -333,7 +519,10 @@ export function CollectionsAdminView() {
                   type="text"
                   maxLength={120}
                   value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  onChange={(e) => {
+                    setSlugCustom(true);
+                    setForm({ ...form, slug: e.target.value });
+                  }}
                   className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
                 />
               </AdminField>
@@ -361,6 +550,8 @@ export function CollectionsAdminView() {
               media={media}
               mediaId={form.coverMediaId}
               publicUrl={form.coverPublicUrl}
+              defaultSeries="Collections"
+              onMediaUploaded={(record) => setMedia((prev) => [record, ...prev])}
               onChange={(coverMediaId, coverPublicUrl) =>
                 setForm({ ...form, coverMediaId, coverPublicUrl })
               }
@@ -377,30 +568,86 @@ export function CollectionsAdminView() {
                 {shelfItems.length === 0 ? (
                   <p className="p-5 text-xs text-[var(--text-muted)]">No items added yet.</p>
                 ) : (
-                  shelfItems.map((it) => (
-                    <div key={it.id} className="p-4 flex items-start justify-between gap-4">
-                      <div className="space-y-1 min-w-0">
+                  shelfItems.map((it, idx) => (
+                    <div
+                      key={it.id}
+                      className={`p-4 flex items-start justify-between gap-4 transition-colors ${
+                        editingItemId === it.id ? 'bg-[var(--surface)]' : ''
+                      }`}
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
                         <p className="text-sm font-medium text-[var(--text)]">
-                          {it.title} {it.year ? <span className="font-mono text-xs text-[var(--text-muted)]">· {it.year}</span> : null}
+                          {it.title}{' '}
+                          {it.year ? (
+                            <span className="font-mono text-xs text-[var(--text-muted)]">· {it.year}</span>
+                          ) : null}
                         </p>
                         {it.note && <p className="text-xs text-[var(--text-secondary)]">{it.note}</p>}
+                        {it.externalUrl && (
+                          <p className="font-mono text-[10px] text-[var(--text-muted)] truncate">
+                            {it.externalUrl}
+                          </p>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        aria-label="Delete item"
-                        disabled={busy}
-                        onClick={() => void handleDeleteItem(it.id)}
-                        className="p-2 text-[var(--text-muted)] hover:text-red-400 cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Move item up"
+                          disabled={busy || idx === 0}
+                          onClick={() => void handleMoveItem(idx, -1)}
+                          className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move item down"
+                          disabled={busy || idx === shelfItems.length - 1}
+                          onClick={() => void handleMoveItem(idx, 1)}
+                          className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Edit item"
+                          disabled={busy}
+                          onClick={() => startEditItem(it)}
+                          className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete item"
+                          disabled={busy}
+                          onClick={() => void handleDeleteItem(it.id)}
+                          className="p-1.5 text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
               </div>
 
               <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-5 space-y-4">
-                <p className="font-mono text-[11px] text-[var(--text-secondary)]">Add Item</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    {editingItemId ? 'Edit Item' : 'Add Item'}
+                  </p>
+                  {editingItemId && (
+                    <button
+                      type="button"
+                      onClick={resetItemForm}
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Cancel edit</span>
+                    </button>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <AdminField label="Item Title">
                     <input
@@ -412,13 +659,31 @@ export function CollectionsAdminView() {
                     />
                   </AdminField>
                   <AdminField label="Year (optional)">
-                    <input
-                      type="text"
-                      maxLength={10}
-                      value={itemYear}
-                      onChange={(e) => setItemYear(e.target.value)}
-                      className={ADMIN_INPUT_CLASS}
-                    />
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        maxLength={10}
+                        value={itemYear}
+                        onChange={(e) => setItemYear(e.target.value)}
+                        className={ADMIN_INPUT_CLASS}
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {['2026', '2025', '2024', 'Classic'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setItemYear(preset)}
+                            className={`px-2 py-0.5 text-[10px] font-mono border transition-colors cursor-pointer ${
+                              itemYear === preset
+                                ? 'border-[var(--accent)] text-[var(--text)] bg-[var(--surface)]'
+                                : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </AdminField>
                 </div>
                 <AdminField label="Note">
@@ -438,10 +703,12 @@ export function CollectionsAdminView() {
                     className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
                   />
                 </AdminField>
-                <EditorialButton size="sm" variant="secondary" disabled={busy || !itemTitle.trim()} onClick={() => void handleAddItem()}>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add Item</span>
-                </EditorialButton>
+                <div className="flex items-center gap-2">
+                  <EditorialButton size="sm" variant="secondary" disabled={busy || !itemTitle.trim()} onClick={() => void handleSaveItem()}>
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{editingItemId ? 'Update Item' : 'Add Item'}</span>
+                  </EditorialButton>
+                </div>
               </div>
             </section>
           )}

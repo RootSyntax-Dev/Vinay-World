@@ -2,20 +2,32 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import {
   estimateReadTime,
+  fetchPublicJournal,
   fetchPublicJournalBySlug,
   formatEditorialDate,
 } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { EditorialHeroCover } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
-import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
+import { AdjacentNav, EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 
 export function JournalDetailPage() {
   const { slug = '' } = useParams();
-  const { data: entry, loading, error, retry } = useAsyncData(
-    () => fetchPublicJournalBySlug(slug),
+  const { data, loading, error, retry } = useAsyncData(
+    async () => {
+      const [entry, allEntries] = await Promise.all([
+        fetchPublicJournalBySlug(slug),
+        fetchPublicJournal(50).catch(() => []),
+      ]);
+      const idx = entry ? allEntries.findIndex((item) => item.slug === entry.slug) : -1;
+      return {
+        entry,
+        prev: idx > 0 ? allEntries[idx - 1] : null,
+        next: idx >= 0 && idx < allEntries.length - 1 ? allEntries[idx + 1] : null,
+      };
+    },
     [slug]
   );
 
@@ -33,6 +45,7 @@ export function JournalDetailPage() {
     );
   }
 
+  const entry = data?.entry ?? null;
   if (!entry) {
     return (
       <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20">
@@ -89,6 +102,29 @@ export function JournalDetailPage() {
             ))}
           </footer>
         )}
+
+        <AdjacentNav
+          prev={
+            data?.prev
+              ? {
+                  label: 'Previous',
+                  title: data.prev.title,
+                  subtitle: data.prev.category,
+                  to: `/journal/${encodeURIComponent(data.prev.slug)}`,
+                }
+              : null
+          }
+          next={
+            data?.next
+              ? {
+                  label: 'Next',
+                  title: data.next.title,
+                  subtitle: data.next.category,
+                  to: `/journal/${encodeURIComponent(data.next.slug)}`,
+                }
+              : null
+          }
+        />
       </div>
     </article>
   );

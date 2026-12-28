@@ -141,23 +141,23 @@ export function JournalPage() {
                 No journal entries match this filter.
               </p>
             ) : (
-              <div className="divide-y divide-[var(--border)]">
+              <div className="space-y-4">
                 {filtered.map((entry, idx) => (
                   <EditorialReveal key={entry.id} delay={Math.min(idx * 0.04, 0.2)}>
                     <Link
                       to={`/journal/${encodeURIComponent(entry.slug)}`}
-                      className="group grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-10 items-start"
+                      className="group grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 p-6 sm:p-7 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 items-start hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="md:col-span-3 space-y-2 pt-1">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] capitalize text-[var(--text-secondary)]">
+                          {entry.category}
+                        </span>
                         <MetadataLine
                           items={[
-                            entry.category,
                             formatEditorialDate(entry.publishedAtIso),
+                            estimateReadTime(entry.bodyMarkdown || entry.excerpt),
                           ]}
                         />
-                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                          {estimateReadTime(entry.bodyMarkdown || entry.excerpt)}
-                        </p>
                       </div>
 
                       <div
@@ -165,7 +165,7 @@ export function JournalPage() {
                           entry.coverPublicUrl ? 'md:col-span-6' : 'md:col-span-9'
                         }`}
                       >
-                        <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.02em] leading-[1.1] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                        <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
                           {entry.title}
                         </h2>
                         {entry.excerpt && (
@@ -175,7 +175,7 @@ export function JournalPage() {
                         )}
                         <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-1">
                           Read entry
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                         </span>
                       </div>
 
@@ -185,7 +185,7 @@ export function JournalPage() {
                             src={entry.coverPublicUrl}
                             alt={entry.title}
                             aspectClass="aspect-[4/3]"
-                            imgClassName="group-hover:scale-[1.03]"
+                            imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                           />
                         </div>
                       )}

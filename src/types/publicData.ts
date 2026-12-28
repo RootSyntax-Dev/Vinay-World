@@ -166,4 +166,13 @@ export interface HomePagePayload {
   cultureRotation: PublicCultureItem[];
   collections: PublicCollectionShelf[];
   socials: PublicSocialLink[];
+  counts?: {
+    posts: number;
+    media: number;
+    travels: number;
+    journal: number;
+    culture: number;
+    collections: number;
+    socials: number;
+  };
 }

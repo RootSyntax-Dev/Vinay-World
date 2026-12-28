@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Columns2, PenLine, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createJournalEntry,
@@ -11,6 +11,7 @@ import {
   softDeleteRecord,
   updateJournalEntry,
 } from '@/lib/adminRepository';
+import { estimateReadTime } from '@/lib/publicRepository';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
@@ -28,6 +29,8 @@ import {
   VisibilityLabel,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useKeyboardSave } from '../hooks/useKeyboardSave';
+import { MarkdownToolbar } from '../components/MarkdownToolbar';
 import type { AdminJournalRecord, AdminMediaRecord, Visibility } from '@/types/admin';
 
 interface JournalForm {
@@ -63,7 +66,10 @@ export function JournalAdminView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<JournalForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
+  const [slugCustom, setSlugCustom] = useState(false);
+  const [viewMode, setViewMode] = useState<'edit' | 'split'>('split');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -107,16 +113,26 @@ export function JournalAdminView() {
     setSelectedId(item.id);
     setForm(next);
     setSavedSnap(JSON.stringify(next));
+    setSlugCustom(true);
   };
 
   const startNew = () => {
     setSelectedId(null);
     setForm(EMPTY);
     setSavedSnap(JSON.stringify(EMPTY));
+    setSlugCustom(false);
   };
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  const wordCount = useMemo(
+    () => (form.bodyMarkdown || form.excerpt).trim().split(/\s+/).filter(Boolean).length,
+    [form.bodyMarkdown, form.excerpt]
+  );
+  const readTimeLabel = useMemo(
+    () => estimateReadTime(form.bodyMarkdown || form.excerpt),
+    [form.bodyMarkdown, form.excerpt]
+  );
   useUnsavedChangesGuard(dirty);
 
   const requestSwitch = (action: () => void) => {
@@ -149,11 +165,11 @@ export function JournalAdminView() {
       const slug = form.slug.trim() || slugify(form.title);
       if (selectedId) {
         await updateJournalEntry(selectedId, { ...form, slug, tags });
-        setNotice({ kind: 'success', message: 'Journal entry saved.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(selectedId);
       } else {
         const id = await createJournalEntry(user.uid, { ...form, slug, tags });
-        setNotice({ kind: 'success', message: 'Entry created as draft.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(id);
       }
     } catch (err) {
@@ -162,6 +178,8 @@ export function JournalAdminView() {
       setBusy(false);
     }
   };
+
+  useKeyboardSave(() => void handleSave(), !busy && Boolean(form.title.trim()));
 
   const handleVisibility = async (next: Visibility) => {
     if (!selectedId) return;
@@ -271,9 +289,12 @@ export function JournalAdminView() {
 
         <div className="xl:col-span-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
-              <UnsavedIndicator dirty={dirty} />
+              <UnsavedIndicator dirty={dirty} saving={busy} />
+              <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                {wordCount} words · {readTimeLabel}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EditorialButton size="sm" disabled={busy || !form.title.trim()} onClick={() => void handleSave()}>
@@ -283,10 +304,15 @@ export function JournalAdminView() {
                 <EditorialButton
                   variant="secondary"
                   size="sm"
-                  disabled={busy || dirty}
-                  onClick={() => setPublishOpen(true)}
+                  disabled={busy}
+                  onClick={async () => {
+                    if (dirty) {
+                      await handleSave();
+                    }
+                    setPublishOpen(true);
+                  }}
                 >
-                  Publish...
+                  {dirty ? 'Save & Publish' : 'Publish…'}
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
@@ -335,47 +361,86 @@ export function JournalAdminView() {
             </div>
           </div>
 
-          <div className="flex md:hidden gap-4 border-b border-[var(--border)] text-sm">
-            {(['edit', 'preview'] as const).map((tab) => (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
+            <div className="flex md:hidden gap-4 text-sm">
+              {(['edit', 'preview'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setMobileTab(tab)}
+                  className={`pb-2 capitalize cursor-pointer border-b-2 ${
+                    mobileTab === tab
+                      ? 'border-[var(--accent)] text-[var(--text)] font-medium'
+                      : 'border-transparent text-[var(--text-muted)]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Editor layout mode"
+              className="hidden md:inline-flex items-center border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 mb-3"
+            >
               <button
-                key={tab}
                 type="button"
-                onClick={() => setMobileTab(tab)}
-                className={`pb-2 capitalize cursor-pointer border-b-2 ${
-                  mobileTab === tab
-                    ? 'border-[var(--accent)] text-[var(--text)] font-medium'
-                    : 'border-transparent text-[var(--text-muted)]'
+                aria-pressed={viewMode === 'edit'}
+                onClick={() => setViewMode('edit')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                  viewMode === 'edit'
+                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
-                {tab}
+                <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Edit</span>
               </button>
-            ))}
+              <button
+                type="button"
+                aria-pressed={viewMode === 'split'}
+                onClick={() => setViewMode('split')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                  viewMode === 'split'
+                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Split Preview</span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 gap-6 ${viewMode === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
             <div className={`space-y-4 ${mobileTab === 'preview' ? 'hidden md:block' : ''}`}>
               <AdminField label="Title">
                 <input
                   type="text"
                   maxLength={180}
                   value={form.title}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
                     setForm({
                       ...form,
-                      title: e.target.value,
-                      slug: selectedId ? form.slug : slugify(e.target.value),
-                    })
-                  }
+                      title: nextTitle,
+                      slug: !selectedId && !slugCustom ? slugify(nextTitle) : form.slug,
+                    });
+                  }}
                   className={ADMIN_INPUT_CLASS}
                 />
               </AdminField>
               <div className="grid grid-cols-2 gap-4">
-                <AdminField label="Slug">
+                <AdminField label="Slug" hint={!selectedId && !slugCustom ? 'Auto' : 'Custom'}>
                   <input
                     type="text"
                     maxLength={120}
                     value={form.slug}
-                    onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                    onChange={(e) => {
+                      setSlugCustom(true);
+                      setForm({ ...form, slug: e.target.value });
+                    }}
                     className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
                   />
                 </AdminField>
@@ -403,13 +468,22 @@ export function JournalAdminView() {
                 />
               </AdminField>
               <AdminField label="Body (Markdown)">
-                <textarea
-                  rows={12}
-                  maxLength={50000}
-                  value={form.bodyMarkdown}
-                  onChange={(e) => setForm({ ...form, bodyMarkdown: e.target.value })}
-                  className={`${ADMIN_TEXTAREA_CLASS} font-mono text-xs`}
-                />
+                <div>
+                  <MarkdownToolbar
+                    textareaRef={bodyRef}
+                    value={form.bodyMarkdown}
+                    onChange={(next) => setForm({ ...form, bodyMarkdown: next })}
+                    disabled={busy}
+                  />
+                  <textarea
+                    ref={bodyRef}
+                    rows={12}
+                    maxLength={50000}
+                    value={form.bodyMarkdown}
+                    onChange={(e) => setForm({ ...form, bodyMarkdown: e.target.value })}
+                    className={`${ADMIN_TEXTAREA_CLASS} font-mono text-xs !rounded-t-none`}
+                  />
+                </div>
               </AdminField>
               <AdminField label="Tags" hint="Comma-separated, max 12">
                 <input
@@ -423,6 +497,8 @@ export function JournalAdminView() {
                 media={media}
                 mediaId={form.coverMediaId}
                 publicUrl={form.coverPublicUrl}
+                defaultSeries="Journal"
+                onMediaUploaded={(record) => setMedia((prev) => [record, ...prev])}
                 onChange={(coverMediaId, coverPublicUrl) =>
                   setForm({ ...form, coverMediaId, coverPublicUrl })
                 }
@@ -432,12 +508,22 @@ export function JournalAdminView() {
 
             <div
               className={`border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4 ${
-                mobileTab === 'edit' ? 'hidden md:block' : ''
-              }`}
+                viewMode === 'edit' ? 'md:hidden' : ''
+              } ${mobileTab === 'edit' ? 'hidden md:block' : ''}`}
             >
               <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                Reading Preview
+                Reading Preview · {readTimeLabel}
               </p>
+              {form.coverPublicUrl && (
+                <div className="aspect-[16/10] overflow-hidden bg-[var(--surface)] border border-[var(--border)]">
+                  <img
+                    src={form.coverPublicUrl}
+                    alt={form.title || 'Journal cover preview'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-[50%_20%]"
+                  />
+                </div>
+              )}
               <p className="font-mono text-[11px] capitalize text-[var(--accent)]">
                 {form.category}
               </p>

@@ -24,6 +24,7 @@ import {
 } from './validators';
 import { demoteCloudinaryToPrivate, demotePublicToPrivate } from './mediaStorageAdapter';
 import type {
+  AdminAttentionItem,
   AdminCollectionItemRecord,
   AdminCollectionRecord,
   AdminCultureRecord,
@@ -34,6 +35,7 @@ import type {
   AdminPostRecord,
   AdminProfileRecord,
   AdminRecentItem,
+  AdminSectionSummary,
   AdminSiteConfigPrivate,
   AdminSiteConfigPublic,
   AdminSocialRecord,
@@ -96,9 +98,7 @@ export function slugify(input: string): string {
   const cleaned = input
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9\s_-]+/g, '')
-    .replace(/[\s]+/g, '-')
-    .replace(/-+/g, '-')
+    .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 100);
   return cleaned || `entry-${Date.now().toString(36)}`;
@@ -1724,8 +1724,9 @@ const ROUTE_FOR_COL: Record<SoftDeletableCollection, string> = {
 };
 
 export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
-  const [profile, posts, media, travels, culture, journal, collections, socials, timeline] =
+  const [siteConfig, profile, posts, media, travels, culture, journal, collections, socials, timeline] =
     await Promise.all([
+      getSiteConfigPublic().catch(() => null),
       listProfileChapters(),
       listPosts(),
       listMediaAssets(),
@@ -1785,20 +1786,166 @@ export async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnaps
     });
   }
 
-  const publishedPostsCount =
-    posts.filter((p) => p.status === 'active' && p.visibility === 'published').length +
-    journal.filter((j) => j.status === 'active' && j.visibility === 'published').length +
-    travels.filter((t) => t.status === 'active' && t.visibility === 'published').length;
+  const countByVis = (list: Array<{ status: RecordStatus; visibility: Visibility }>) => {
+    const active = list.filter((x) => x.status === 'active');
+    return {
+      total: active.length,
+      published: active.filter((x) => x.visibility === 'published').length,
+      draft: active.filter((x) => x.visibility === 'draft').length,
+      privateCount: active.filter((x) => x.visibility === 'private').length,
+    };
+  };
+
+  const journalStats = countByVis(journal);
+  const postStats = countByVis(posts);
+  const travelStats = countByVis(travels);
+  const collectionStats = countByVis(collections);
+  const cultureStats = countByVis(culture);
+  const profileStats = countByVis(profile);
+  const mediaStats = countByVis(media);
+
+  const sectionSummaries: AdminSectionSummary[] = [
+    {
+      key: 'journal',
+      label: 'Journal',
+      description: 'Essays, moments & dispatches',
+      route: '/admin/journal',
+      ...journalStats,
+    },
+    {
+      key: 'posts',
+      label: 'Featured Stories',
+      description: 'Homepage highlighted writing',
+      route: '/admin/posts',
+      ...postStats,
+    },
+    {
+      key: 'travels',
+      label: 'Travels',
+      description: 'Ordered chapters & story blocks',
+      route: '/admin/travels',
+      ...travelStats,
+    },
+    {
+      key: 'collections',
+      label: 'Collections',
+      description: 'Curated shelves & nested items',
+      route: '/admin/collections',
+      ...collectionStats,
+    },
+    {
+      key: 'culture',
+      label: 'Culture',
+      description: 'Music, films, books & rotation',
+      route: '/admin/culture',
+      ...cultureStats,
+    },
+    {
+      key: 'profile',
+      label: 'About',
+      description: 'Ordered personal chapters',
+      route: '/admin/about',
+      ...profileStats,
+    },
+    {
+      key: 'media',
+      label: 'Media Library',
+      description: 'Verified photos & video assets',
+      route: '/admin/media',
+      ...mediaStats,
+    },
+    {
+      key: 'site',
+      label: 'Site & Hero Settings',
+      description: siteConfig?.heroPublicUrl || siteConfig?.heroMediaId ? 'Hero cover attached' : 'No hero cover set',
+      route: '/admin/site',
+      published: siteConfig ? 1 : 0,
+      draft: 0,
+      privateCount: 0,
+      total: siteConfig ? 1 : 0,
+    },
+  ];
+
+  const needsAttention: AdminAttentionItem[] = [];
+  if (!siteConfig?.heroPublicUrl && !siteConfig?.heroMediaId) {
+    needsAttention.push({
+      id: 'site-missing-hero',
+      section: 'Site & Hero',
+      title: 'Homepage Hero Cover',
+      issue: 'No hero image selected yet',
+      route: '/admin/site',
+    });
+  }
+  for (const p of posts) {
+    if (p.status === 'active' && p.visibility === 'published' && !p.coverPublicUrl && !p.coverMediaId) {
+      needsAttention.push({
+        id: `post-cover-${p.id}`,
+        section: 'Featured Story',
+        title: p.title || p.slug,
+        issue: 'Published without a cover image',
+        route: '/admin/posts',
+      });
+    }
+  }
+  for (const j of journal) {
+    if (j.status === 'active' && j.visibility === 'published' && !j.coverPublicUrl && !j.coverMediaId) {
+      needsAttention.push({
+        id: `journal-cover-${j.id}`,
+        section: 'Journal',
+        title: j.title || j.slug,
+        issue: 'Published without a cover image',
+        route: '/admin/journal',
+      });
+    }
+  }
+  for (const t of travels) {
+    if (t.status === 'active' && t.visibility === 'published' && !t.coverPublicUrl && !t.coverMediaId) {
+      needsAttention.push({
+        id: `travel-cover-${t.id}`,
+        section: 'Travel Chapter',
+        title: t.title || t.slug,
+        issue: 'Published without a cover image',
+        route: '/admin/travels',
+      });
+    }
+  }
+  for (const col of collections) {
+    if (col.status === 'active' && col.visibility === 'published' && !col.coverPublicUrl && !col.coverMediaId) {
+      needsAttention.push({
+        id: `col-cover-${col.id}`,
+        section: 'Collection',
+        title: col.title || col.slug,
+        issue: 'Published without a cover image',
+        route: '/admin/collections',
+      });
+    }
+  }
+  const unverifiedPublishedImages = media.filter(
+    (m) => m.status === 'active' && m.visibility === 'published' && m.mediaType === 'image' && !m.exifGpsVerified
+  );
+  for (const m of unverifiedPublishedImages) {
+    needsAttention.push({
+      id: `media-exif-${m.id}`,
+      section: 'Media',
+      title: m.title || m.id,
+      issue: 'Published image missing EXIF GPS verification',
+      route: '/admin/media',
+    });
+  }
+
+  const publishedPostsCount = postStats.published + journalStats.published + travelStats.published;
 
   return {
     publishedPostsCount,
     draftCount,
     privateCount,
-    mediaCount: media.filter((m) => m.status === 'active').length,
-    travelCount: travels.filter((t) => t.status === 'active').length,
-    journalCount: journal.filter((j) => j.status === 'active').length,
+    mediaCount: mediaStats.total,
+    travelCount: travelStats.total,
+    journalCount: journalStats.total,
     trashCount,
     recentlyUpdated: sortByUpdatedDesc(recent).slice(0, 12),
+    sectionSummaries,
+    needsAttention: needsAttention.slice(0, 10),
   };
 }
 

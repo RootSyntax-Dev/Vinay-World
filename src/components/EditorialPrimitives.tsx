@@ -18,7 +18,7 @@ export function MetadataLine({
   const clean = items.filter((item): item is string => Boolean(item && item.trim().length > 0));
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tracking-[0.04em] text-[var(--text-muted)] tabular-nums ${className}`}
+      className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] tabular-nums ${className}`}
     >
       {clean.map((item, idx) => (
         <React.Fragment key={`${item}-${idx}`}>
@@ -37,11 +37,15 @@ export function MetadataLine({
 export function SectionHeader({
   indexLabel,
   title,
+  subtitle,
+  countLabel,
   action,
   className = '',
 }: {
   indexLabel?: string;
   title: string;
+  subtitle?: string;
+  countLabel?: string;
   action?: React.ReactNode;
   className?: string;
 }) {
@@ -49,15 +53,23 @@ export function SectionHeader({
     <div
       className={`flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[var(--border)] ${className}`}
     >
-      <div className="space-y-1.5">
-        {indexLabel && (
-          <p className="font-mono text-[11px] tracking-[0.08em] text-[var(--text-muted)] tabular-nums">
-            {indexLabel}
-          </p>
+      <div className="space-y-1.5 max-w-2xl">
+        {(indexLabel || countLabel) && (
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] tabular-nums">
+            {indexLabel && <span>{indexLabel}</span>}
+            {countLabel && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] text-[10px] tracking-[0.08em] text-[var(--text-secondary)]">
+                {countLabel}
+              </span>
+            )}
+          </div>
         )}
-        <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
+        <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
           {title}
         </h2>
+        {subtitle && (
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{subtitle}</p>
+        )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -84,20 +96,38 @@ export function CinematicFrame({
   children?: React.ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setFailed(false);
+    const el = imgRef.current;
+    setLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
+  }, [src]);
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-[var(--surface)] ${aspectClass} ${className}`}
+      className={`relative w-full overflow-hidden rounded-lg bg-[var(--bg-subtle)] ${aspectClass} ${className}`}
     >
+      {!failed && !loaded && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[var(--bg-subtle)] animate-pulse"
+        />
+      )}
       {!failed ? (
         <img
+          ref={imgRef}
           src={src}
           alt={alt}
           loading={priority ? 'eager' : 'lazy'}
           decoding={priority ? 'sync' : 'async'}
           referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          className={`w-full h-full object-cover object-[50%_20%] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${imgClassName}`}
+          className={`w-full h-full object-cover object-[50%_20%] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          } ${imgClassName}`}
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)] text-[var(--text-muted)]">
@@ -143,18 +173,22 @@ export function EditorialHeroCover({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [isPortrait, setIsPortrait] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setFailed(false);
     setIsPortrait(false);
     const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
+    const isComplete = Boolean(el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0);
+    setLoaded(isComplete);
+    if (isComplete && el) {
       setIsPortrait(el.naturalHeight > el.naturalWidth);
     }
   }, [coverUrl]);
 
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
+    setLoaded(true);
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       setIsPortrait(img.naturalHeight > img.naturalWidth);
     }
@@ -178,7 +212,7 @@ export function EditorialHeroCover({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="md:col-span-7 space-y-5">
             <MetadataLine items={metadataItems} />
-            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-[-0.025em] text-[var(--text)]">
               {title}
             </h1>
             {subtitle && (
@@ -188,7 +222,13 @@ export function EditorialHeroCover({
             )}
           </div>
           <div className="md:col-span-5">
-            <div className="w-full aspect-[3/4] max-h-[560px] rounded-xl overflow-hidden shadow-lg bg-[var(--surface)]">
+            <div className="relative w-full aspect-[3/4] max-h-[560px] rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--bg-subtle)]">
+              {!loaded && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[var(--bg-subtle)] animate-pulse"
+                />
+              )}
               <img
                 ref={imgRef}
                 key={coverUrl}
@@ -200,7 +240,9 @@ export function EditorialHeroCover({
                 referrerPolicy="no-referrer"
                 onLoad={handleLoad}
                 onError={() => setFailed(true)}
-                className="block w-full h-full object-cover object-top"
+                className={`block w-full h-full object-cover object-top transition-opacity duration-500 ${
+                  loaded ? 'opacity-100' : 'opacity-0'
+                }`}
               />
             </div>
           </div>
@@ -209,7 +251,7 @@ export function EditorialHeroCover({
         <>
           <div className="space-y-5">
             <MetadataLine items={metadataItems} />
-            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+            <h1 className="font-display font-medium text-4xl sm:text-5xl md:text-6xl leading-[1.08] tracking-[-0.025em] text-[var(--text)]">
               {title}
             </h1>
             {subtitle && (
@@ -220,7 +262,13 @@ export function EditorialHeroCover({
           </div>
 
           {hasCover && (
-            <div className="mt-8 w-full aspect-[16/9] max-h-[560px] rounded-xl overflow-hidden bg-[var(--surface)]">
+            <div className="relative mt-8 w-full aspect-[16/9] max-h-[560px] rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--bg-subtle)]">
+              {!loaded && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[var(--bg-subtle)] animate-pulse"
+                />
+              )}
               <img
                 ref={imgRef}
                 key={coverUrl}
@@ -232,7 +280,9 @@ export function EditorialHeroCover({
                 referrerPolicy="no-referrer"
                 onLoad={handleLoad}
                 onError={() => setFailed(true)}
-                className="block w-full h-full object-cover object-[50%_20%]"
+                className={`block w-full h-full object-cover object-[50%_20%] transition-opacity duration-500 ${
+                  loaded ? 'opacity-100' : 'opacity-0'
+                }`}
               />
             </div>
           )}
@@ -266,7 +316,7 @@ export function EditorialReveal({
       initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.42, delay, ease: EDITORIAL_EASE }}
+      transition={{ duration: 0.45, delay, ease: EDITORIAL_EASE }}
       className={className}
     >
       {children}

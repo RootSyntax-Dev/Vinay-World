@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { fetchPublicTravelBySlug, formatEditorialDate } from '@/lib/publicRepository';
+import {
+  fetchPublicTravelBySlug,
+  fetchPublicTravels,
+  formatEditorialDate,
+} from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { CinematicFrame, EditorialHeroCover, FigureCaption } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
-import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
+import { AdjacentNav, EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 import { VisualLightbox, type LightboxMediaItem } from '@/components/VisualLightbox';
@@ -28,7 +32,19 @@ function toLightboxItem(media: PublicMedia): LightboxMediaItem {
 export function TravelDetailPage() {
   const { slug = '' } = useParams();
   const { data, loading, error, retry } = useAsyncData(
-    () => fetchPublicTravelBySlug(slug),
+    async () => {
+      const [detail, allChapters] = await Promise.all([
+        fetchPublicTravelBySlug(slug),
+        fetchPublicTravels(40).catch(() => []),
+      ]);
+      if (!detail) return null;
+      const idx = allChapters.findIndex((c) => c.slug === detail.chapter.slug);
+      return {
+        ...detail,
+        prevChapter: idx > 0 ? allChapters[idx - 1] : null,
+        nextChapter: idx >= 0 && idx < allChapters.length - 1 ? allChapters[idx + 1] : null,
+      };
+    },
     [slug]
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -215,6 +231,28 @@ export function TravelDetailPage() {
             return null;
           })
         )}
+        <AdjacentNav
+          prev={
+            data.prevChapter
+              ? {
+                  label: 'Previous',
+                  title: data.prevChapter.title,
+                  subtitle: [data.prevChapter.regionLabel, data.prevChapter.year].filter(Boolean).join(' · '),
+                  to: `/travels/${encodeURIComponent(data.prevChapter.slug)}`,
+                }
+              : null
+          }
+          next={
+            data.nextChapter
+              ? {
+                  label: 'Next',
+                  title: data.nextChapter.title,
+                  subtitle: [data.nextChapter.regionLabel, data.nextChapter.year].filter(Boolean).join(' · '),
+                  to: `/travels/${encodeURIComponent(data.nextChapter.slug)}`,
+                }
+              : null
+          }
+        />
       </div>
 
       <VisualLightbox

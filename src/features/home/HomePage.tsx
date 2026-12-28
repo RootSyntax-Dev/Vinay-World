@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { fetchHomePayload, formatEditorialDate } from '@/lib/publicRepository';
+import { estimateReadTime, fetchHomePayload, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import {
   CinematicFrame,
@@ -102,6 +102,7 @@ export function HomePage() {
     cultureRotation,
     collections,
     socials,
+    counts,
   } = data;
 
   const siteTitle = siteConfig?.siteTitle?.trim() || 'Vinay.World';
@@ -206,9 +207,9 @@ export function HomePage() {
                   {tagline}
                 </p>
                 <div className="pt-2 flex flex-wrap items-center gap-4">
-                  <EditorialLinkButton to="/visuals" size="lg">
+                  <EditorialLinkButton to="/visuals" size="lg" className="group">
                     Explore Visuals
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                   </EditorialLinkButton>
                   <EditorialLinkButton to="/travels" variant="secondary" size="lg">
                     Read Travels
@@ -288,14 +289,14 @@ export function HomePage() {
                 <EditorialLinkButton
                   to="/visuals"
                   size="lg"
-                  className={
+                  className={`group ${
                     showLandscapeHero
                       ? '!bg-[#141413] !text-[#f6f4ef] hover:!bg-[#a65c20] hover:!text-[#faf8f4] dark:!bg-[#f3f1ec] dark:!text-[#070709] dark:hover:!bg-[#d9a86c] dark:hover:!text-[#070709]'
                       : ''
-                  }
+                  }`}
                 >
                   Explore Visuals
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </EditorialLinkButton>
                 <EditorialLinkButton
                   to="/travels"
@@ -358,48 +359,60 @@ export function HomePage() {
       {featuredPosts.length > 0 && (
         <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="01"
+            indexLabel="01 // STORIES"
             title="Featured Stories"
+            subtitle="Long-form reflections and milestone essays highlighted from the archive."
             action={
               <Link
                 to="/journal"
-                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
               >
-                All journal notes
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Explore all</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                  {counts?.posts ?? featuredPosts.length}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             }
           />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
             {featuredPosts.map((post) => (
               <Link
                 key={post.id}
                 to={`/stories/${encodeURIComponent(post.slug)}`}
-                className="group block space-y-4"
+                className="group flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 overflow-hidden hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
               >
                 {post.coverPublicUrl && (
                   <CinematicFrame
                     src={post.coverPublicUrl}
                     alt={post.title}
                     aspectClass="aspect-[16/10]"
-                    imgClassName="group-hover:scale-[1.03]"
+                    className="!rounded-none"
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                   />
                 )}
-                <MetadataLine
-                  items={[formatEditorialDate(post.publishedAtIso), ...post.tags.slice(0, 2)]}
-                />
-                <h3 className="font-display font-medium tracking-[-0.02em] text-2xl sm:text-3xl text-[var(--text)] group-hover:text-[var(--accent)] transition-colors leading-[1.12]">
-                  {post.title}
-                </h3>
-                {post.summary && (
-                  <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl line-clamp-3">
-                    {post.summary}
-                  </p>
-                )}
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-1">
-                  Read story
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
+                <div className="p-6 flex flex-col flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                      {estimateReadTime(post.bodyMarkdown || post.summary)}
+                    </span>
+                    <MetadataLine
+                      items={[formatEditorialDate(post.publishedAtIso), ...post.tags.slice(0, 2)]}
+                    />
+                  </div>
+                  <h3 className="font-display font-medium tracking-[-0.025em] text-2xl sm:text-3xl text-[var(--text)] group-hover:text-[var(--accent)] transition-colors leading-[1.08]">
+                    {post.title}
+                  </h3>
+                  {post.summary && (
+                    <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-2xl line-clamp-3">
+                      {post.summary}
+                    </p>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-2 mt-auto">
+                    Read story
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                  </span>
+                </div>
               </Link>
             ))}
           </div>
@@ -410,15 +423,19 @@ export function HomePage() {
       {featuredTravels.length > 0 && (
         <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="02"
+            indexLabel="02 // TRAVELS"
             title="Travel Highlights"
+            subtitle="Journey chapters organized chronologically with broad region labels and field notes."
             action={
               <Link
                 to="/travels"
-                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
               >
-                All chapters
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Explore all</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                  {counts?.travels ?? featuredTravels.length}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             }
           />
@@ -427,33 +444,41 @@ export function HomePage() {
               <Link
                 key={travel.id}
                 to={`/travels/${encodeURIComponent(travel.slug)}`}
-                className="group block space-y-4"
+                className="group flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 overflow-hidden hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
               >
                 {travel.coverPublicUrl ? (
                   <CinematicFrame
                     src={travel.coverPublicUrl}
                     alt={travel.title}
                     aspectClass="aspect-[4/5]"
-                    imgClassName="group-hover:scale-[1.03]"
+                    className="!rounded-none"
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                   />
                 ) : (
-                  <div className="aspect-[4/5] bg-[var(--surface)] border border-[var(--border)] flex flex-col justify-end p-6">
+                  <div className="aspect-[4/5] bg-[var(--surface)] border-b border-[var(--border)] flex flex-col justify-end p-6">
                     <span className="font-mono text-[11px] text-[var(--text-muted)]">
                       {travel.year || 'Travel chapter'}
                     </span>
                   </div>
                 )}
-                <MetadataLine
-                  items={[travel.regionLabel, travel.countryLabel, travel.year]}
-                />
-                <h3 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                  {travel.title}
-                </h3>
-                {travel.summary && (
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-3">
-                    {travel.summary}
-                  </p>
-                )}
+                <div className="p-5 flex flex-col flex-1 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {travel.year && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                        {travel.year}
+                      </span>
+                    )}
+                    <MetadataLine items={[travel.regionLabel, travel.countryLabel]} />
+                  </div>
+                  <h3 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                    {travel.title}
+                  </h3>
+                  {travel.summary && (
+                    <p className="text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-3">
+                      {travel.summary}
+                    </p>
+                  )}
+                </div>
               </Link>
             ))}
           </div>
@@ -464,15 +489,19 @@ export function HomePage() {
       {featuredMedia.length > 0 && (
         <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="03"
-            title="Featured Visuals"
+            indexLabel="03 // VISUALS"
+            title="Visuals"
+            subtitle="Location-stripped photography and motion verified before publishing."
             action={
               <Link
                 to="/visuals"
-                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
               >
-                Full gallery
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Explore all</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                  {counts?.media ?? featuredMedia.length}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             }
           />
@@ -482,9 +511,9 @@ export function HomePage() {
                 key={media.id}
                 type="button"
                 onClick={() => setLightboxIndex(idx)}
-                className="group text-left space-y-3 cursor-pointer"
+                className="group text-left flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 overflow-hidden hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
               >
-                <div className="relative overflow-hidden bg-[var(--surface)] aspect-[4/3]">
+                <div className="relative overflow-hidden bg-[var(--surface)] aspect-[4/3] w-full">
                   {media.mediaType === 'video' ? (
                     <>
                       <video
@@ -509,8 +538,15 @@ export function HomePage() {
                     />
                   )}
                 </div>
-                <div className="space-y-1">
-                  <MetadataLine items={[media.series, formatEditorialDate(media.publishedAtIso)]} />
+                <div className="p-4 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {media.series && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] text-[var(--text-secondary)]">
+                        {media.series}
+                      </span>
+                    )}
+                    <MetadataLine items={[formatEditorialDate(media.publishedAtIso)]} />
+                  </div>
                   <p className="font-display text-xl text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
                     {media.title}
                   </p>
@@ -528,14 +564,19 @@ export function HomePage() {
             {recentJournal.length > 0 && (
               <div className="lg:col-span-7">
                 <SectionHeader
-                  indexLabel="04"
+                  indexLabel="04 // JOURNAL"
                   title="Latest Journal"
+                  subtitle="Essays, moments, and dispatches in reverse chronological order."
                   action={
                     <Link
                       to="/journal"
-                      className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                      className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
                     >
-                      Open index
+                      <span>Explore all</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                        {counts?.journal ?? recentJournal.length}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                     </Link>
                   }
                 />
@@ -567,14 +608,19 @@ export function HomePage() {
             {cultureRotation.length > 0 && (
               <div className={recentJournal.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'}>
                 <SectionHeader
-                  indexLabel="05"
+                  indexLabel="05 // CULTURE"
                   title="In Rotation"
+                  subtitle="Music, films, books, and games currently lingering."
                   action={
                     <Link
                       to="/culture"
-                      className="editorial-link text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                      className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
                     >
-                      Culture log
+                      <span>Explore all</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                        {counts?.culture ?? cultureRotation.length}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                     </Link>
                   }
                 />
@@ -614,37 +660,52 @@ export function HomePage() {
       {collections.length > 0 && (
         <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
           <SectionHeader
-            indexLabel="06"
+            indexLabel="06 // COLLECTIONS"
             title="Collections"
+            subtitle="Themed shelves grouping books, links, tools, and visual references."
             action={
               <Link
                 to="/collections"
-                className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
               >
-                All shelves
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Explore all</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                  {counts?.collections ?? collections.length}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             }
           />
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {collections.map((shelf) => (
               <Link
                 key={shelf.id}
                 to={`/collections/${encodeURIComponent(shelf.slug)}`}
-                className="group block border-t border-[var(--border)] pt-6 space-y-3"
+                className="group flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 overflow-hidden hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
               >
-                <h3 className="font-display text-3xl font-medium text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
-                  {shelf.title}
-                </h3>
-                {shelf.description && (
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {shelf.description}
-                  </p>
+                {shelf.coverPublicUrl && (
+                  <CinematicFrame
+                    src={shelf.coverPublicUrl}
+                    alt={shelf.title}
+                    aspectClass="aspect-[16/9]"
+                    className="!rounded-none"
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
+                  />
                 )}
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-1">
-                  Open shelf
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
+                <div className="p-6 flex flex-col flex-1 space-y-3">
+                  <h3 className="font-display text-3xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                    {shelf.title}
+                  </h3>
+                  {shelf.description && (
+                    <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {shelf.description}
+                    </p>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors pt-2 mt-auto">
+                    Open shelf
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                  </span>
+                </div>
               </Link>
             ))}
           </div>
@@ -654,15 +715,19 @@ export function HomePage() {
       {/* Socials Directory Preview */}
       <EditorialReveal className="max-w-[1360px] mx-auto px-6 md:px-10 pt-20 md:pt-28">
         <SectionHeader
-          indexLabel="07"
+          indexLabel="07 // ELSEWHERE"
           title="Elsewhere"
+          subtitle="Verified official profiles across the web."
           action={
             <Link
               to="/socials"
-              className="editorial-link inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+              className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--text)] transition-colors whitespace-nowrap shrink-0"
             >
-              Open directory
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Explore all</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[10px] tabular-nums text-[var(--text)]">
+                {counts?.socials ?? socials.length}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
             </Link>
           }
         />
@@ -693,7 +758,7 @@ export function HomePage() {
                   </div>
                 </div>
                 <ArrowUpRight
-                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0"
+                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0"
                   aria-hidden="true"
                 />
               </a>

@@ -3,19 +3,31 @@ import { ArrowLeft } from 'lucide-react';
 import {
   estimateReadTime,
   fetchPublicPostBySlug,
+  fetchPublicPosts,
   formatEditorialDate,
 } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { EditorialHeroCover } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
-import { EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
+import { AdjacentNav, EditorialEmptyState, ReadingProgressBar } from '@/components/PublicPagePrimitives';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 
 export function StoryDetailPage() {
   const { slug = '' } = useParams();
-  const { data: post, loading, error, retry } = useAsyncData(
-    () => fetchPublicPostBySlug(slug),
+  const { data, loading, error, retry } = useAsyncData(
+    async () => {
+      const [post, allPosts] = await Promise.all([
+        fetchPublicPostBySlug(slug),
+        fetchPublicPosts(30).catch(() => []),
+      ]);
+      const idx = post ? allPosts.findIndex((item) => item.slug === post.slug) : -1;
+      return {
+        post,
+        prev: idx > 0 ? allPosts[idx - 1] : null,
+        next: idx >= 0 && idx < allPosts.length - 1 ? allPosts[idx + 1] : null,
+      };
+    },
     [slug]
   );
 
@@ -33,6 +45,7 @@ export function StoryDetailPage() {
     );
   }
 
+  const post = data?.post ?? null;
   if (!post) {
     return (
       <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20">
@@ -89,6 +102,29 @@ export function StoryDetailPage() {
             ))}
           </footer>
         )}
+
+        <AdjacentNav
+          prev={
+            data?.prev
+              ? {
+                  label: 'Previous',
+                  title: data.prev.title,
+                  subtitle: formatEditorialDate(data.prev.publishedAtIso) ?? undefined,
+                  to: `/stories/${encodeURIComponent(data.prev.slug)}`,
+                }
+              : null
+          }
+          next={
+            data?.next
+              ? {
+                  label: 'Next',
+                  title: data.next.title,
+                  subtitle: formatEditorialDate(data.next.publishedAtIso) ?? undefined,
+                  to: `/stories/${encodeURIComponent(data.next.slug)}`,
+                }
+              : null
+          }
+        />
       </div>
     </article>
   );

@@ -15,6 +15,8 @@ import {
   UnsavedIndicator,
 } from '../components/AdminPrimitives';
 import { CoverMediaPicker } from '../components/CoverMediaPicker';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useKeyboardSave } from '../hooks/useKeyboardSave';
 import type { AdminMediaRecord, LocationPrecision } from '@/types/admin';
 
 interface SiteFormState {
@@ -120,6 +122,7 @@ export function SiteConfigView() {
 
   const dirty = JSON.stringify(form) !== savedSnapshot;
   const locationSafe = isSafeCoarseLocationLabel(form.locationLabel);
+  useUnsavedChangesGuard(dirty);
 
   const handleSave = async () => {
     if (!user) return;
@@ -174,6 +177,13 @@ export function SiteConfigView() {
     }
   };
 
+  useKeyboardSave(
+    () => {
+      void handleSave();
+    },
+    !saving && locationSafe && dirty
+  );
+
   if (loading) return <EditorialLoadingState label="Loading site settings" rows={2} />;
   if (loadError) {
     return (
@@ -193,7 +203,7 @@ export function SiteConfigView() {
         description="Configure your site title, tagline, featured references, and manually entered Currently strip. Live GPS is never collected."
         actions={
           <div className="flex items-center gap-4">
-            <UnsavedIndicator dirty={dirty} />
+            <UnsavedIndicator dirty={dirty} saving={saving} />
             <EditorialButton
               size="sm"
               disabled={saving || !locationSafe}
@@ -254,7 +264,9 @@ export function SiteConfigView() {
               emptyLabel="None / Default Minimal Backdrop"
               noneOptionTitle="None / Default Minimal Backdrop"
               noneOptionDescription="Render a clean typographic Paper (light) or Obsidian (dark) hero."
+              defaultSeries="Hero"
               showPreview={false}
+              onMediaUploaded={(record) => setMedia((prev) => [record, ...prev])}
               onChange={(heroMediaId, heroPublicUrl) =>
                 setForm({ ...form, heroMediaId, heroPublicUrl })
               }

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Columns2, PenLine, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createPost,
@@ -11,6 +11,7 @@ import {
   softDeleteRecord,
   updatePost,
 } from '@/lib/adminRepository';
+import { estimateReadTime } from '@/lib/publicRepository';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
@@ -27,6 +28,9 @@ import {
   UnsavedIndicator,
   VisibilityLabel,
 } from '../components/AdminPrimitives';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useKeyboardSave } from '../hooks/useKeyboardSave';
+import { MarkdownToolbar } from '../components/MarkdownToolbar';
 import type { AdminMediaRecord, AdminPostRecord, Visibility } from '@/types/admin';
 
 interface PostForm {
@@ -62,10 +66,14 @@ export function PostsAdminView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<PostForm>(EMPTY_FORM);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY_FORM));
+  const [slugCustom, setSlugCustom] = useState(false);
+  const [viewMode, setViewMode] = useState<'edit' | 'split'>('split');
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const load = async (keepId?: string | null) => {
@@ -105,16 +113,35 @@ export function PostsAdminView() {
     setSelectedId(item.id);
     setForm(next);
     setSavedSnap(JSON.stringify(next));
+    setSlugCustom(true);
   };
 
   const startNew = () => {
     setSelectedId(null);
     setForm(EMPTY_FORM);
     setSavedSnap(JSON.stringify(EMPTY_FORM));
+    setSlugCustom(false);
   };
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  const wordCount = useMemo(
+    () => (form.bodyMarkdown || form.summary).trim().split(/\s+/).filter(Boolean).length,
+    [form.bodyMarkdown, form.summary]
+  );
+  const readTimeLabel = useMemo(
+    () => estimateReadTime(form.bodyMarkdown || form.summary),
+    [form.bodyMarkdown, form.summary]
+  );
+  useUnsavedChangesGuard(dirty);
+
+  const requestSwitch = (action: () => void) => {
+    if (dirty) {
+      setPendingAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const filtered = useMemo(
     () =>
@@ -140,11 +167,11 @@ export function PostsAdminView() {
       const slug = form.slug.trim() || slugify(form.title);
       if (selectedId) {
         await updatePost(selectedId, { ...form, slug, tags });
-        setNotice({ kind: 'success', message: 'Post saved.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(selectedId);
       } else {
         const newId = await createPost(user.uid, { ...form, slug, tags });
-        setNotice({ kind: 'success', message: 'Created as draft.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(newId);
       }
     } catch (err) {
@@ -153,6 +180,8 @@ export function PostsAdminView() {
       setBusy(false);
     }
   };
+
+  useKeyboardSave(() => void handleSave(), !busy && Boolean(form.title.trim()));
 
   const handleVisibility = async (next: Visibility) => {
     if (!selectedId) return;
@@ -198,7 +227,7 @@ export function PostsAdminView() {
         title="Homepage Stories"
         description="Manage featured personal stories displayed on the homepage. Every new story defaults to Draft."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Draft</span>
           </EditorialButton>
@@ -242,7 +271,7 @@ export function PostsAdminView() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => selectItem(item)}
+                    onClick={() => requestSwitch(() => selectItem(item))}
                     className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
                       selectedId === item.id
                         ? 'bg-[var(--surface)]'
@@ -271,9 +300,12 @@ export function PostsAdminView() {
         {/* Split Editor + Live Preview */}
         <div className="xl:col-span-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
-              <UnsavedIndicator dirty={dirty} />
+              <UnsavedIndicator dirty={dirty} saving={busy} />
+              <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                {wordCount} words · {readTimeLabel}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EditorialButton size="sm" disabled={busy || !form.title.trim()} onClick={() => void handleSave()}>
@@ -283,10 +315,15 @@ export function PostsAdminView() {
                 <EditorialButton
                   variant="secondary"
                   size="sm"
-                  disabled={busy || dirty}
-                  onClick={() => setPublishOpen(true)}
+                  disabled={busy}
+                  onClick={async () => {
+                    if (dirty) {
+                      await handleSave();
+                    }
+                    setPublishOpen(true);
+                  }}
                 >
-                  Publish...
+                  {dirty ? 'Save & Publish' : 'Publish…'}
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
@@ -335,24 +372,59 @@ export function PostsAdminView() {
             </div>
           </div>
 
-          <div className="flex md:hidden gap-4 border-b border-[var(--border)] text-sm">
-            {(['edit', 'preview'] as const).map((tab) => (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
+            <div className="flex md:hidden gap-4 text-sm">
+              {(['edit', 'preview'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setMobileTab(tab)}
+                  className={`pb-2 capitalize cursor-pointer border-b-2 ${
+                    mobileTab === tab
+                      ? 'border-[var(--accent)] text-[var(--text)] font-medium'
+                      : 'border-transparent text-[var(--text-muted)]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Editor layout mode"
+              className="hidden md:inline-flex items-center border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 mb-3"
+            >
               <button
-                key={tab}
                 type="button"
-                onClick={() => setMobileTab(tab)}
-                className={`pb-2 capitalize cursor-pointer border-b-2 ${
-                  mobileTab === tab
-                    ? 'border-[var(--accent)] text-[var(--text)] font-medium'
-                    : 'border-transparent text-[var(--text-muted)]'
+                aria-pressed={viewMode === 'edit'}
+                onClick={() => setViewMode('edit')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                  viewMode === 'edit'
+                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
-                {tab}
+                <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Edit</span>
               </button>
-            ))}
+              <button
+                type="button"
+                aria-pressed={viewMode === 'split'}
+                onClick={() => setViewMode('split')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                  viewMode === 'split'
+                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Split Preview</span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 gap-6 ${viewMode === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
             <div className={`space-y-4 ${mobileTab === 'preview' ? 'hidden md:block' : ''}`}>
               <AdminField label="Title">
                 <input
@@ -364,18 +436,21 @@ export function PostsAdminView() {
                     setForm({
                       ...form,
                       title: nextTitle,
-                      slug: selectedId ? form.slug : slugify(nextTitle),
+                      slug: !selectedId && !slugCustom ? slugify(nextTitle) : form.slug,
                     });
                   }}
                   className={ADMIN_INPUT_CLASS}
                 />
               </AdminField>
-              <AdminField label="Slug" hint="lowercase, hyphens">
+              <AdminField label="Slug" hint={!selectedId && !slugCustom ? 'Auto' : 'lowercase, hyphens'}>
                 <input
                   type="text"
                   maxLength={120}
                   value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  onChange={(e) => {
+                    setSlugCustom(true);
+                    setForm({ ...form, slug: e.target.value });
+                  }}
                   className={`${ADMIN_INPUT_CLASS} font-mono text-xs`}
                 />
               </AdminField>
@@ -389,13 +464,22 @@ export function PostsAdminView() {
                 />
               </AdminField>
               <AdminField label="Body (Markdown)">
-                <textarea
-                  rows={9}
-                  maxLength={30000}
-                  value={form.bodyMarkdown}
-                  onChange={(e) => setForm({ ...form, bodyMarkdown: e.target.value })}
-                  className={`${ADMIN_TEXTAREA_CLASS} font-mono text-xs`}
-                />
+                <div>
+                  <MarkdownToolbar
+                    textareaRef={bodyRef}
+                    value={form.bodyMarkdown}
+                    onChange={(next) => setForm({ ...form, bodyMarkdown: next })}
+                    disabled={busy}
+                  />
+                  <textarea
+                    ref={bodyRef}
+                    rows={12}
+                    maxLength={30000}
+                    value={form.bodyMarkdown}
+                    onChange={(e) => setForm({ ...form, bodyMarkdown: e.target.value })}
+                    className={`${ADMIN_TEXTAREA_CLASS} font-mono text-xs !rounded-t-none`}
+                  />
+                </div>
               </AdminField>
               <AdminField label="Tags" hint="Comma-separated, max 12">
                 <input
@@ -419,6 +503,8 @@ export function PostsAdminView() {
                 media={media}
                 mediaId={form.coverMediaId}
                 publicUrl={form.coverPublicUrl}
+                defaultSeries="Stories"
+                onMediaUploaded={(record) => setMedia((prev) => [record, ...prev])}
                 onChange={(coverMediaId, coverPublicUrl) =>
                   setForm({ ...form, coverMediaId, coverPublicUrl })
                 }
@@ -428,11 +514,11 @@ export function PostsAdminView() {
 
             <div
               className={`border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4 ${
-                mobileTab === 'edit' ? 'hidden md:block' : ''
-              }`}
+                viewMode === 'edit' ? 'md:hidden' : ''
+              } ${mobileTab === 'edit' ? 'hidden md:block' : ''}`}
             >
               <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                Live Preview
+                Live Preview · {readTimeLabel}
               </p>
               {form.coverPublicUrl && (
                 <div className="aspect-[16/10] overflow-hidden bg-[var(--surface)]">
@@ -483,6 +569,20 @@ export function PostsAdminView() {
         busy={busy}
         onCancel={() => setTrashOpen(false)}
         onConfirm={() => void handleTrash()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits in the current featured post. Switching now will discard them."
+        confirmLabel="Discard changes"
+        variant="danger"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const fn = pendingAction;
+          setPendingAction(null);
+          fn?.();
+        }}
       />
     </div>
   );

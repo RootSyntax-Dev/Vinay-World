@@ -91,25 +91,27 @@ function AppShell() {
       </a>
       <SiteHeader onOpenSearch={() => setPaletteOpen(true)} />
       <main id="main-content" tabIndex={-1} className="flex-1 w-full outline-none">
-        <Suspense fallback={<EditorialLoadingState label="Loading page" rows={2} />}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/stories/:slug" element={<StoryDetailPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/timeline" element={<TimelinePage />} />
-            <Route path="/visuals" element={<VisualsPage />} />
-            <Route path="/travels" element={<TravelsPage />} />
-            <Route path="/travels/:slug" element={<TravelDetailPage />} />
-            <Route path="/culture" element={<CulturePage />} />
-            <Route path="/journal" element={<JournalPage />} />
-            <Route path="/journal/:slug" element={<JournalDetailPage />} />
-            <Route path="/collections" element={<CollectionsPage />} />
-            <Route path="/collections/:slug" element={<CollectionDetailPage />} />
-            <Route path="/socials" element={<SocialsPage />} />
-            <Route path="/admin/*" element={<AdminAuthGate />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
+        <div key={isAdmin ? '/admin' : pathname} className="animate-fade-up">
+          <Suspense fallback={<EditorialLoadingState label="Loading page" rows={2} />}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/stories/:slug" element={<StoryDetailPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/timeline" element={<TimelinePage />} />
+              <Route path="/visuals" element={<VisualsPage />} />
+              <Route path="/travels" element={<TravelsPage />} />
+              <Route path="/travels/:slug" element={<TravelDetailPage />} />
+              <Route path="/culture" element={<CulturePage />} />
+              <Route path="/journal" element={<JournalPage />} />
+              <Route path="/journal/:slug" element={<JournalDetailPage />} />
+              <Route path="/collections" element={<CollectionsPage />} />
+              <Route path="/collections/:slug" element={<CollectionDetailPage />} />
+              <Route path="/socials" element={<SocialsPage />} />
+              <Route path="/admin/*" element={<AdminAuthGate />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </div>
       </main>
       {!isAdmin && <SiteFooter />}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

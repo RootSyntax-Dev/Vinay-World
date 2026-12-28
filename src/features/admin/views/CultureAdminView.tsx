@@ -23,6 +23,8 @@ import {
   UnsavedIndicator,
   VisibilityLabel,
 } from '../components/AdminPrimitives';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useKeyboardSave } from '../hooks/useKeyboardSave';
 import type { AdminCultureRecord, Visibility } from '@/types/admin';
 
 interface CultureForm {
@@ -61,6 +63,7 @@ export function CultureAdminView() {
   const [busy, setBusy] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const load = async (keepId?: string | null) => {
@@ -109,6 +112,15 @@ export function CultureAdminView() {
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const dirty = JSON.stringify(form) !== savedSnap;
+  useUnsavedChangesGuard(dirty);
+
+  const requestSwitch = (action: () => void) => {
+    if (dirty) {
+      setPendingAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const filtered = useMemo(
     () =>
@@ -119,8 +131,8 @@ export function CultureAdminView() {
     [items, search]
   );
 
-  const handleSave = async () => {
-    if (!user) return;
+  const handleSave = async (): Promise<string | null> => {
+    if (!user) return null;
     setBusy(true);
     try {
       const payload = {
@@ -130,18 +142,33 @@ export function CultureAdminView() {
       };
       if (selectedId) {
         await updateCultureItem(selectedId, payload);
-        setNotice({ kind: 'success', message: 'Culture item saved.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(selectedId);
+        return selectedId;
       } else {
         const id = await createCultureItem(user.uid, payload);
-        setNotice({ kind: 'success', message: 'Added as draft.' });
+        setNotice({ kind: 'success', message: 'Saved changes' });
         await load(id);
+        return id;
       }
     } catch (err) {
       setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Save failed.' });
+      return null;
     } finally {
       setBusy(false);
     }
+  };
+
+  useKeyboardSave(() => {
+    void handleSave();
+  }, !busy && Boolean(form.title.trim()));
+
+  const handleSaveAndPublish = async () => {
+    if (dirty || !selectedId) {
+      const savedId = await handleSave();
+      if (!savedId) return;
+    }
+    setPublishOpen(true);
   };
 
   const handleVisibility = async (next: Visibility) => {
@@ -185,7 +212,7 @@ export function CultureAdminView() {
         title="Music, Film, Books & Embeds"
         description="Curate personal recommendations and official YouTube or Spotify embeds."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Item</span>
           </EditorialButton>
@@ -214,7 +241,7 @@ export function CultureAdminView() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => selectItem(item)}
+                    onClick={() => requestSwitch(() => selectItem(item))}
                     className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                       selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                     }`}
@@ -238,15 +265,20 @@ export function CultureAdminView() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
-              <UnsavedIndicator dirty={dirty} />
+              <UnsavedIndicator dirty={dirty} saving={busy} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EditorialButton size="sm" disabled={busy || !form.title.trim()} onClick={() => void handleSave()}>
                 {selectedId ? 'Save Changes' : 'Save Draft'}
               </EditorialButton>
-              {selected && selected.visibility !== 'published' && (
-                <EditorialButton variant="secondary" size="sm" disabled={busy || dirty} onClick={() => setPublishOpen(true)}>
-                  Publish...
+              {(!selected || selected.visibility !== 'published') && (
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || !form.title.trim()}
+                  onClick={() => void handleSaveAndPublish()}
+                >
+                  {dirty || !selectedId ? 'Save & Publish' : 'Publish…'}
                 </EditorialButton>
               )}
               {selected && selected.visibility === 'published' && (
@@ -408,6 +440,19 @@ export function CultureAdminView() {
         busy={busy}
         onCancel={() => setTrashOpen(false)}
         onConfirm={() => void handleTrash()}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits in the current culture entry. Switching now will discard them."
+        confirmLabel="Discard changes"
+        variant="danger"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const fn = pendingAction;
+          setPendingAction(null);
+          fn?.();
+        }}
       />
     </div>
   );
