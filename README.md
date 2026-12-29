@@ -1,102 +1,97 @@
 # Vinay.World
 
-A personal digital archive, lifestyle journal, travelogue, culture curation space, and EXIF GPS-verified visual gallery built with a dual-theme neo-editorial aesthetic (**Obsidian Dark** & **Light Paper**).
+A personal digital archive, lifestyle journal, travelogue, culture shelf, and EXIF GPS-verified visual gallery with a dual-theme neo-editorial design (**Obsidian Dark** & **Light Paper**).
 
 ![React](https://img.shields.io/badge/React-19.3-181715?style=flat-square&logo=react&logoColor=f3f1ec)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.1-181715?style=flat-square&logo=typescript&logoColor=f3f1ec)
 ![Vite](https://img.shields.io/badge/Vite-8.4-181715?style=flat-square&logo=vite&logoColor=f3f1ec)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-181715?style=flat-square&logo=tailwindcss&logoColor=f3f1ec)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-181715?style=flat-square&logo=firebase&logoColor=d9a441)
-![Cloudinary](https://img.shields.io/badge/Media-Cloudinary_Unsigned-181715?style=flat-square)
 [![Live Preview](https://img.shields.io/badge/Live_Preview-Render-d9a441?style=flat-square&logo=render&logoColor=181715)](https://vinay-world.onrender.com/)
-
-**Live Preview:** [https://vinay-world.onrender.com/](https://vinay-world.onrender.com/)
 
 ---
 
 ## Highlights
 
-- **Calm & Algorithm-Free:** Zero ads, zero tracking pixels, and chronological manual curation throughout.
-- **Dual Themes:** **Obsidian Dark** (default) and **Light Paper** reading modes persisted in `localStorage`.
-- **Privacy-First Media:** Client-side EXIF GPS stripping before Cloudinary upload plus fail-closed server verification (`POST /api/media/verify-exif`) before publishing; coarse manual location labels only (no live GPS).
-- **Built-In Admin Studio (`/admin`):** Owner-only CMS (Google Sign-In + `admins/{uid}`) with `Draft` / `Private` / `Published` workflows, live previews, and JSON, Markdown, and SHA-256 manifest exports.
+- **Consistent Responsive UI:** Full-bleed hero with bottom-anchored text & pill controls across mobile, tablet, and desktop, frosted-glass popup menus/modals, shimmer image loading, and dual **Obsidian Dark** / **Light Paper** themes (`localStorage`).
+- **Smart Social Links:** Auto-detects platforms by key, URL, or name (including future custom links) and applies official brand SVG icons, authentic colors, and hover animations across the footer and directory.
+- **Privacy-First Media:** Zero ads or tracking pixels, client-side EXIF GPS stripping plus server verification (`POST /api/media/verify-exif`), and coarse region labels only.
+- **Dedicated Admin Studio (`/admin`):** Standalone owner-only workspace (Google Sign-In + `admins/{uid}`) with responsive master-detail editors, inline travel block editing, media/privacy controls, trash recovery, exports, and a translucent owner-only `Return to Admin` button on public pages.
 
 ---
 
-## Pages & Sections
+## Routes
 
-| Route | Purpose |
+| Route | Description |
 | --- | --- |
-| `/` | Hero intro, live **Currently** strip, coarse location label, and previews across every section. |
-| `/about` | Ordered Markdown-powered personal chapters. |
-| `/travels` | Travel archive with coarse region labels and story blocks (`/travels/:slug`). |
-| `/journal` | Essays, moments, and dispatches with category and tag filtering (`/journal/:slug`). |
-| `/culture` | Music, playlists, film, series, books, and games with official YouTube/Spotify embeds. |
-| `/collections` | Curated shelves containing nested items and notes (`/collections/:slug`). |
-| `/visuals` | Public photography archive restricted to EXIF GPS-verified media, with fullscreen lightbox. |
-| `/socials` | Personal directory, official embeds, and optional API-backed metadata cards. |
-| `/admin` | Lazy-loaded, owner-only Admin Studio (13 views including Media Library, Privacy, Trash, and Export). |
+| `/` | Full-bleed hero, **Currently** strip, and curated previews across sections. |
+| `/visuals` | EXIF-verified photography & motion gallery with viewport-contained lightbox. |
+| `/travels` | Travel chapters with broad region labels and story blocks (`/travels/:slug`). |
+| `/culture` | Filterable shelf for music, film, books, and favorites with official embeds. |
+| `/journal` | Essays, moments, and dispatches with filtering (`/journal/:slug`). |
+| `/collections` | Curated shelves and nested items (`/collections/:slug`). |
+| `/stories/:slug` | Long-form featured personal stories. |
+| `/timeline` | Chronological milestones and journey highlights. |
+| `/about` | Living personal chapters with sticky navigation and milestone strip. |
+| `/socials` | Brand-colored social directory with official YouTube/Spotify embeds. |
+| `/privacy`, `/terms` | Project-accurate Privacy Policy and Terms of Use pages. |
+| `/admin` | Owner-only Admin Studio (no public navbar/footer). |
 
 ---
 
-## Tech Stack & Folder Structure
+## Stack & Structure
 
 - **Frontend:** React 19, TypeScript 7, Vite 8, Tailwind CSS v4, React Router v7, Framer Motion, Lucide Icons, `react-markdown`.
-- **Backend:** Node.js / Express 4 (`server.js`) handling SPA hosting, EXIF GPS verification, rate-limited social proxies, and dynamic `robots.txt` / `sitemap.xml`.
-- **Database & Auth:** Firebase Authentication (Google Sign-In) and Cloud Firestore (named database) enforced by `firebase/firestore.rules`.
-- **Media Storage:** Cloudinary Unsigned Upload (`auto/upload`) with `secure_url` and `public_id` stored on Firestore `media` records (plus legacy Firebase Storage helpers).
+- **Backend:** Express 4 (`server.js`) for SPA hosting, EXIF GPS verification, rate-limited social proxies, and dynamic `robots.txt` / `sitemap.xml`.
+- **Data & Media:** Firebase Auth & Firestore (`firebase/firestore.rules`) plus Cloudinary Unsigned Upload (and legacy Firebase Storage support).
 
 ```text
 .
-├── src/            # React app, routes, public & /admin views, components, lib, styles
-├── server/         # Server-side EXIF verifier and rate-limited social metadata proxy
-├── firebase/       # Firebase config, schema blueprint, security rules, CORS & tests
-├── public/         # SVG favicon and 180×180 Apple touch icon
-├── docs/           # Setup, social integrations, launch readiness & bootstrap example
-├── tests/          # Native Node.js unit tests (EXIF, rules invariants, social proxy)
-├── server.js       # Express entry point (dev middleware & production static host)
-└── .env.example    # Environment variable template (no secrets)
+├── src/            # App shell, routes, public & /admin features, components, styles
+├── server/         # EXIF verifier & social metadata proxy
+├── firebase/       # Config, blueprint, rules & tests
+├── public/         # Icons and static assets
+├── docs/           # Setup & launch notes
+├── tests/          # Security & proxy unit tests
+├── server.js       # Express entry point
+└── .env.example    # Environment variable template
 ```
 
 ---
 
-## Quick Start & Environment Variables
+## Quick Start
 
 ```bash
 npm install
 cp .env.example .env
-# Add your Cloudinary and optional server variables to .env
 
-npm run dev     # Development server on http://localhost:3000
-npm run build   # Production build into dist/
+npm run dev     # http://localhost:3000
+npm run build   # Production build to dist/
 npm start       # Serve production build via Express
+npm run lint    # Type-check & server syntax check
 ```
 
-Optional checks: `npm run lint`, `npx eslint firebase/firestore.rules`, and `node --test tests/security.test.mjs tests/socialProxy.test.mjs`.
+> Firebase client settings are read from `firebase/firebase-applet-config.json`.
 
-> **Firebase config:** Client Firebase settings (including the named `firestoreDatabaseId`) are read directly from `firebase/firebase-applet-config.json` rather than `VITE_FIREBASE_*` environment variables.
+### Key Environment Variables
 
-| Variable | Scope | Placeholder | Purpose |
-| --- | --- | --- | --- |
-| `VITE_CLOUDINARY_CLOUD_NAME` | Client | `your_cloud_name` | Cloudinary cloud name for unsigned uploads in `/admin/media`. |
-| `VITE_CLOUDINARY_UPLOAD_PRESET` | Client | `your_unsigned_preset` | Client-safe unsigned Cloudinary upload preset (never put API secrets here). |
-| `APP_URL` | Server | `https://your-domain.example` | Canonical HTTPS base URL used in `/robots.txt` and `/sitemap.xml`. |
-| `OWNER_EMAIL` | Server | `owner@example.com` | Optional extra email pin for `POST /api/media/verify-exif`. |
-| `YOUTUBE_API_KEY` | Server | `your_youtube_api_key` | Optional YouTube Data API v3 key for metadata cards (embeds work without it). |
-| `SPOTIFY_CLIENT_ID` | Server | `your_spotify_client_id` | Optional Spotify Web API client ID (embeds work without it). |
-| `SPOTIFY_CLIENT_SECRET` | Server | `your_spotify_client_secret` | Optional Spotify Web API client secret (server-only). |
+| Variable | Scope | Purpose |
+| --- | --- | --- |
+| `VITE_CLOUDINARY_CLOUD_NAME` | Client | Cloudinary cloud name for uploads. |
+| `VITE_CLOUDINARY_UPLOAD_PRESET` | Client | Unsigned Cloudinary upload preset. |
+| `APP_URL` | Server | Canonical HTTPS URL for `robots.txt` / `sitemap.xml`. |
+| `OWNER_EMAIL` | Server | Optional extra owner pin for `POST /api/media/verify-exif`. |
+| `YOUTUBE_API_KEY` | Server | Optional YouTube metadata API key. |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | Server | Optional Spotify metadata API credentials. |
 
 ---
 
 ## Deployment (Render)
 
-- **Live Preview:** [https://vinay-world.onrender.com/](https://vinay-world.onrender.com/)
-- **Build Command:** `npm install && npm run build` (ensure `VITE_CLOUDINARY_*` variables are set at build time).
-- **Start Command:** `npm start` (runs `NODE_ENV=production node server.js` on `0.0.0.0:${PORT:-3000}`).
-- **Firebase Auth:** Add your Render domain (and any custom domain) under **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works on `/admin`.
+- **Build:** `npm install && npm run build` (set `VITE_CLOUDINARY_*` at build time).
+- **Start:** `npm start` (`0.0.0.0:${PORT:-3000}`).
+- **Auth:** Add your production domain to Firebase Console → Authentication → Authorized domains.
 
----
+See `docs/FIREBASE_SETUP.md`, `docs/SOCIAL_INTEGRATIONS.md`, and `docs/LAUNCH_READINESS.md` for detailed guides.
 
-See `docs/FIREBASE_SETUP.md`, `docs/SOCIAL_INTEGRATIONS.md`, and `docs/LAUNCH_READINESS.md` for detailed setup and recovery notes.
-
-*Crafted & archived by Vinay · No ads, no algorithms*
+*© 2026 vinay.world. All rights reserved.*
