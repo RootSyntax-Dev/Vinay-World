@@ -85,17 +85,17 @@ export function StoryDetailPage() {
         coverUrl={post.coverPublicUrl}
       />
 
-      <div className="max-w-3xl mx-auto px-6 sm:px-8 pb-16 pt-2">
+      <div className="max-w-3xl mx-auto px-6 sm:px-8 pb-16 pt-10 border-t border-[var(--border)]">
         <SafeMarkdown content={post.bodyMarkdown || post.summary} />
 
         {post.tags.length > 0 && (
-          <footer className="mt-14 pt-6 border-t border-[var(--border)] flex flex-wrap items-center gap-4 font-mono text-xs">
-            <span className="text-[var(--text-muted)]">Tags</span>
+          <footer className="mt-14 pt-6 border-t border-[var(--border)] flex flex-wrap items-center gap-2 font-mono text-xs">
+            <span className="text-[var(--text-muted)] uppercase tracking-[0.12em] mr-1">Tags</span>
             {post.tags.map((tag) => (
               <Link
                 key={tag}
                 to={`/journal?tag=${encodeURIComponent(tag)}`}
-                className="text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
+                className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)]/70 px-3 py-1 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
               >
                 #{tag}
               </Link>

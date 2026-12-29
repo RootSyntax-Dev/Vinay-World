@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { fetchPublicSocials } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { EditorialReveal, MetadataLine, SectionHeader } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import {
   EditorialEmptyState,
+  getSocialBrandStyle,
   PublicPageIntro,
   SocialPlatformIcon,
 } from '@/components/PublicPagePrimitives';
@@ -118,14 +120,29 @@ export function SocialsPage() {
                         social.integrationMode === 'verified_api') &&
                       provider !== 'none' &&
                       Boolean(social.embedId);
+                    const brand = getSocialBrandStyle(
+                      social.platformKey,
+                      social.profileUrl,
+                      social.displayName
+                    );
                     return (
                       <EditorialReveal key={social.id} delay={Math.min(idx * 0.04, 0.2)}>
-                        <div className="py-7 space-y-5">
+                        <div className="group py-7 space-y-5">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="flex items-start gap-4 min-w-0">
-                              <div className="w-10 h-10 shrink-0 border border-[var(--border)] bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--text-secondary)]">
-                                <SocialPlatformIcon platformKey={social.platformKey} className="w-4 h-4" />
-                              </div>
+                              <motion.div
+                                whileHover={{ scale: 1.1, rotate: -6 }}
+                                whileTap={{ scale: 0.94 }}
+                                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                                className={`w-11 h-11 shrink-0 rounded-xl border flex items-center justify-center transition-all duration-200 ${brand.tintClass} ${brand.shadowClass}`}
+                              >
+                                <SocialPlatformIcon
+                                  platformKey={social.platformKey}
+                                  profileUrl={social.profileUrl}
+                                  displayName={social.displayName}
+                                  className="w-5 h-5"
+                                />
+                              </motion.div>
                               <div className="space-y-1 min-w-0">
                                 <MetadataLine
                                   items={[
@@ -133,7 +150,7 @@ export function SocialsPage() {
                                     social.handle || undefined,
                                   ]}
                                 />
-                                <h3 className="font-display text-2xl sm:text-3xl font-medium text-[var(--text)]">
+                                <h3 className={`font-display text-2xl sm:text-3xl font-medium text-[var(--text)] transition-colors duration-200 ${brand.hoverTextClass}`}>
                                   {social.displayName}
                                 </h3>
                                 {social.note && (
@@ -144,15 +161,24 @@ export function SocialsPage() {
                               </div>
                             </div>
 
-                            <a
+                            <motion.a
                               href={social.profileUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2 px-4 py-2 border border-[var(--border-strong)] text-xs font-medium text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                              whileHover={{ y: -1 }}
+                              whileTap={{ scale: 0.97 }}
+                              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                              className={`inline-flex items-center gap-2 rounded-full pl-2.5 pr-4 py-2 border border-[var(--border-strong)] bg-[var(--bg-subtle)]/60 text-xs font-medium text-[var(--text)] transition-all duration-200 whitespace-nowrap shrink-0 self-start sm:self-center ${brand.hoverBorderClass} ${brand.hoverTextClass} ${brand.shadowClass}`}
                             >
-                              Visit profile
-                              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                            </a>
+                              <SocialPlatformIcon
+                                platformKey={social.platformKey}
+                                profileUrl={social.profileUrl}
+                                displayName={social.displayName}
+                                className="w-4 h-4"
+                              />
+                              <span>Visit profile</span>
+                              <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                            </motion.a>
                           </div>
 
                           {canEmbed && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { fetchPublicProfile, fetchPublicSocials, formatEditorialDate } from '@/lib/publicRepository';
+import { ArrowRight } from 'lucide-react';
+import { fetchPublicProfile, formatEditorialDate } from '@/lib/publicRepository';
 import { useAsyncData } from '@/lib/useAsyncData';
 import { EditorialReveal, MetadataLine } from '@/components/EditorialPrimitives';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
@@ -8,7 +8,6 @@ import {
   EditorialEmptyState,
   PublicPageIntro,
   ReadingProgressBar,
-  SocialPlatformIcon,
 } from '@/components/PublicPagePrimitives';
 import { SafeMarkdown } from '@/components/SafeMarkdown';
 
@@ -21,7 +20,6 @@ const CITIES_MILESTONES = [
 
 export function AboutPage() {
   const profileState = useAsyncData(fetchPublicProfile, []);
-  const socialsState = useAsyncData(() => fetchPublicSocials(12), []);
   const [activeSlug, setActiveSlug] = useState<string>('');
 
   const chapters = profileState.data ?? [];
@@ -91,8 +89,6 @@ export function AboutPage() {
     );
   }
 
-  const socials = socialsState.data ?? [];
-
   return (
     <div className="w-full">
       <ReadingProgressBar />
@@ -113,13 +109,13 @@ export function AboutPage() {
           />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
-            {/* Sticky chapter rail on desktop */}
-            <aside className="lg:col-span-3">
+            {/* Sticky chapter rail — desktop only so mobile never shows duplicate lists */}
+            <aside className="hidden lg:block lg:col-span-3">
               <div className="lg:sticky lg:top-24 space-y-6">
                 <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)]">
                   Chapters
                 </p>
-                <nav aria-label="About chapters" className="flex flex-col divide-y divide-[var(--border)]">
+                <nav aria-label="About chapters" className="flex flex-col space-y-1">
                   {chapters.map((chapter, idx) => {
                     const isActive = activeSlug === chapter.slug;
                     return (
@@ -128,16 +124,16 @@ export function AboutPage() {
                         href={`#${encodeURIComponent(chapter.slug)}`}
                         aria-current={isActive ? 'location' : undefined}
                         onClick={() => setActiveSlug(chapter.slug)}
-                        className={`py-3 pl-3 border-l-2 flex items-baseline gap-3 text-sm transition-all duration-200 ${
+                        className={`py-2.5 px-3 rounded-lg flex items-baseline gap-3 text-sm transition-colors duration-200 ${
                           isActive
-                            ? 'border-amber-700 dark:border-amber-500 font-medium text-[#141413] dark:text-[#f5f3ef] opacity-100'
-                            : 'border-transparent text-[var(--text-secondary)] opacity-60 hover:opacity-100 hover:text-[var(--text)]'
+                            ? 'bg-[var(--surface)] font-medium text-[var(--text)]'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text)]'
                         }`}
                       >
                         <span
                           className={`font-mono text-[11px] tabular-nums transition-colors ${
                             isActive
-                              ? 'text-amber-700 dark:text-amber-500 font-semibold'
+                              ? 'text-[var(--accent)] font-medium'
                               : 'text-[var(--text-muted)]'
                           }`}
                         >
@@ -148,48 +144,27 @@ export function AboutPage() {
                     );
                   })}
                 </nav>
-
-                {socials.length > 0 && (
-                  <div className="pt-6 border-t border-[var(--border)] space-y-3">
-                    <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                      Elsewhere
-                    </p>
-                    <ul className="space-y-2">
-                      {socials.slice(0, 6).map((social) => (
-                        <li key={social.id}>
-                          <a
-                            href={social.profileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
-                          >
-                            <SocialPlatformIcon platformKey={social.platformKey} className="w-3.5 h-3.5" />
-                            <span>{social.displayName}</span>
-                            <ArrowUpRight className="w-3 h-3 text-[var(--text-muted)]" aria-hidden="true" />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </div>
             </aside>
 
-            {/* Main reading column with Cities & Milestones strip, dividers, and pull-quotes */}
-            <div className="lg:col-span-9 space-y-12">
-              {/* Compact Cities & Milestones horizontal timeline strip */}
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/60 p-5 sm:p-6 space-y-4">
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            {/* Main reading column with Cities & Milestones strip, mobile jump rail, dividers, and pull-quotes */}
+            <div className="lg:col-span-9 space-y-8 lg:space-y-12 min-w-0">
+              {/* Compact Cities & Milestones timeline strip */}
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-5 sm:p-6 space-y-4">
+                <p className="font-mono text-xs text-[var(--text-muted)]">
                   Cities & Milestones
                 </p>
-                <ol className="flex flex-wrap items-center gap-y-4 gap-x-3 sm:gap-x-4">
+                <ol className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-y-4 sm:gap-x-3 md:gap-x-4">
                   {CITIES_MILESTONES.map((step, idx) => {
                     const isCurrent = idx === CITIES_MILESTONES.length - 1;
                     return (
-                      <li key={step.city} className="flex items-center gap-3 sm:gap-4">
-                        <div className="flex flex-col">
+                      <li key={step.city} className="flex items-center gap-3 md:gap-4 min-w-0">
+                        <div className="flex flex-col min-w-0">
+                          <span className="sm:hidden font-mono text-[10px] tabular-nums text-[var(--text-muted)] mb-0.5">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
                           <span
-                            className={`font-display text-xl sm:text-2xl font-medium tracking-[-0.02em] leading-tight ${
+                            className={`font-display text-xl sm:text-2xl font-medium tracking-[-0.02em] leading-tight truncate ${
                               isCurrent
                                 ? 'text-amber-700 dark:text-amber-400'
                                 : 'text-[var(--text)]'
@@ -197,13 +172,13 @@ export function AboutPage() {
                           >
                             {step.city}
                           </span>
-                          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] truncate">
                             {step.note}
                           </span>
                         </div>
                         {idx < CITIES_MILESTONES.length - 1 && (
                           <ArrowRight
-                            className="w-4 h-4 text-[var(--border-strong)] shrink-0"
+                            className="hidden sm:block w-4 h-4 text-[var(--border-strong)] shrink-0"
                             aria-hidden="true"
                           />
                         )}
@@ -213,10 +188,10 @@ export function AboutPage() {
                 </ol>
               </div>
 
-              {/* Mobile quick-jump pills */}
+              {/* Single compact horizontal chapter rail for mobile & tablet (< lg) */}
               <nav
-                aria-label="Quick jump to chapter"
-                className="flex lg:hidden flex-wrap items-center gap-2"
+                aria-label="Jump to chapter"
+                className="lg:hidden sticky top-16 z-20 -mx-6 px-6 py-3 bg-[var(--bg)]/90 backdrop-blur-md border-y border-[var(--border)] flex items-center gap-2 overflow-x-auto no-scrollbar"
               >
                 {chapters.map((chapter, idx) => {
                   const isActive = activeSlug === chapter.slug;
@@ -225,13 +200,17 @@ export function AboutPage() {
                       key={chapter.id}
                       href={`#${encodeURIComponent(chapter.slug)}`}
                       onClick={() => setActiveSlug(chapter.slug)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap shrink-0 transition-colors ${
                         isActive
-                          ? 'border-amber-700 dark:border-amber-500 bg-[var(--bg-subtle)] text-[var(--text)] font-medium'
-                          : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                          ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--text)] font-medium'
+                          : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      <span
+                        className={`font-mono text-[10px] tabular-nums ${
+                          isActive ? 'text-[var(--accent)] font-medium' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
                         {String(idx + 1).padStart(2, '0')}
                       </span>
                       <span>{chapter.title}</span>
@@ -249,7 +228,7 @@ export function AboutPage() {
                   >
                     <article
                       id={chapter.slug}
-                      className={`scroll-mt-24 space-y-5 ${
+                      className={`scroll-mt-32 lg:scroll-mt-24 space-y-5 ${
                         idx === 0 ? '' : 'border-t border-[var(--border)] pt-12'
                       }`}
                     >
@@ -264,7 +243,7 @@ export function AboutPage() {
                       <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
                         {chapter.title}
                       </h2>
-                      <div className="[&_blockquote]:my-8 [&_blockquote]:py-4 [&_blockquote]:pl-6 [&_blockquote]:pr-5 [&_blockquote]:border-y-0 [&_blockquote]:border-l-2 [&_blockquote]:border-amber-700/80 dark:[&_blockquote]:border-amber-400/80 [&_blockquote]:bg-[var(--bg-subtle)]/50 [&_blockquote]:rounded-r-md">
+                      <div className="[&_blockquote]:my-8 [&_blockquote]:py-5 [&_blockquote]:px-6 [&_blockquote]:border [&_blockquote]:border-[var(--border)] [&_blockquote]:bg-[var(--bg-subtle)]/60 [&_blockquote]:rounded-xl">
                         <SafeMarkdown content={chapter.body} />
                       </div>
                     </article>

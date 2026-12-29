@@ -77,7 +77,7 @@
 
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 }
 
@@ -102,14 +102,79 @@
 }
 
 .editorial-card {
+  border-radius: 0.75rem;
   border: 1px solid var(--border);
-  transition: border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  background-color: var(--bg-subtle);
+  transition: border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-card:hover {
   border-color: var(--border-strong);
+}
+
+.glass-backdrop {
+  background-color: rgba(16, 14, 12, 0.28);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+}
+
+.dark .glass-backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.glass-popup {
+  background-color: color-mix(in srgb, var(--bg) 74%, transparent);
+  backdrop-filter: blur(26px) saturate(1.45);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45);
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  box-shadow: 0 24px 64px -20px rgba(0, 0, 0, 0.28),
+    0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent) inset;
+}
+
+.dark .glass-popup {
+  background-color: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
+  box-shadow: 0 28px 72px -18px rgba(0, 0, 0, 0.72),
+    0 1px 0 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.glass-surface {
+  background-color: color-mix(in srgb, var(--bg) 52%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.subtle-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.subtle-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
 }
 
 .editorial-link {

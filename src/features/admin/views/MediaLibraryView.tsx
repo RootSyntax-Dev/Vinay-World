@@ -26,12 +26,14 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import type { AdminMediaRecord, Visibility } from '@/types/admin';
 
@@ -79,6 +81,7 @@ export function MediaLibraryView() {
   const [visFilter, setVisFilter] = useState<'all' | Visibility>('all');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<MediaForm>(EMPTY_FORM);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY_FORM));
 
@@ -414,6 +417,7 @@ export function MediaLibraryView() {
       });
       setTrashOpen(false);
       setSelectedId(null);
+      setMobileEditorOpen(false);
       revokePreview();
       setNotice({ kind: 'success', message: 'Media moved to Trash and hidden from public.' });
       await load();
@@ -455,7 +459,7 @@ export function MediaLibraryView() {
       />
 
       {!cloudinaryStatus.configured && (
-        <div className="border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-[var(--text)]">
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-[var(--text)]">
           Cloudinary unsigned upload is not configured yet. Add{' '}
           <code className="font-mono">VITE_CLOUDINARY_CLOUD_NAME</code> and{' '}
           <code className="font-mono">VITE_CLOUDINARY_UPLOAD_PRESET</code> to your environment before uploading media.
@@ -465,7 +469,7 @@ export function MediaLibraryView() {
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
       {/* Upload preferences bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+      <div className={`${mobileEditorOpen ? 'hidden lg:flex' : 'flex'} flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-4`}>
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)]">
             <span>Target Album</span>
@@ -474,7 +478,7 @@ export function MediaLibraryView() {
               maxLength={100}
               value={uploadSeries}
               onChange={(e) => setUploadSeries(e.target.value)}
-              className="bg-[var(--bg)] border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text)] w-36"
+              className="rounded-lg bg-[var(--bg)] border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--text)] w-36 focus:outline-none focus:border-[var(--accent)]"
             />
           </label>
           <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
@@ -493,7 +497,7 @@ export function MediaLibraryView() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={`${mobileEditorOpen ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-3`}>
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
@@ -527,11 +531,11 @@ export function MediaLibraryView() {
         </select>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         {/* Grid */}
-        <div className="xl:col-span-7">
+        <div className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-7 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1`}>
           {filtered.length === 0 ? (
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-10 text-center space-y-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-10 text-center space-y-2">
               <p className="font-display text-2xl text-[var(--text)]">No media uploaded yet</p>
               <p className="text-xs text-[var(--text-secondary)]">
                 Upload photos or videos via Cloudinary Unsigned Upload. Images have EXIF GPS stripped locally before upload and remain hidden from the public site until verified and published.
@@ -544,15 +548,19 @@ export function MediaLibraryView() {
                 return (
                 <div
                   key={item.id}
-                  className={`border transition-colors bg-[var(--bg-subtle)] ${
+                  className={`rounded-xl overflow-hidden border transition-colors bg-[var(--bg-subtle)]/70 ${
                     selectedId === item.id
-                      ? 'border-[var(--accent)]'
+                      ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25'
                       : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={() => selectItem(item)}
+                    onClick={() => {
+                      selectItem(item);
+                      setMobileEditorOpen(true);
+                      scrollAdminPanelToTop();
+                    }}
                     className="w-full text-left cursor-pointer"
                   >
                     <div className="relative aspect-[16/10] bg-[var(--surface)] overflow-hidden flex items-center justify-center">
@@ -582,7 +590,7 @@ export function MediaLibraryView() {
                       {thumbUrl && item.storageBucketArea === 'private' && (
                         <span
                           aria-label="Private — hidden from public site"
-                          className="absolute top-2 left-2 inline-flex items-center gap-1 bg-black/75 text-[#f3f1ec] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em]"
+                          className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-md bg-black/75 backdrop-blur-sm text-[#f3f1ec] px-2 py-0.5 font-mono text-[10px]"
                         >
                           <Lock className="w-3 h-3" aria-hidden="true" />
                           <span>Private</span>
@@ -610,13 +618,14 @@ export function MediaLibraryView() {
         </div>
 
         {/* Metadata & Security Transitions */}
-        <div className="xl:col-span-5">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-5 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-3`}>
+          <AdminBackToListButton label="Back to Media" onClick={() => setMobileEditorOpen(false)} />
           {!selected ? (
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 text-xs text-[var(--text-muted)]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 text-xs text-[var(--text-muted)]">
               Select a media item to edit metadata, run an authenticated private preview, or manage public publishing.
             </div>
           ) : (
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-5">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-5">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-3">
                   <VisibilityLabel visibility={selected.visibility} />
@@ -789,7 +798,7 @@ export function MediaLibraryView() {
           role="dialog"
           aria-modal="true"
           aria-label="Media preview"
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col p-6"
+          className="fixed inset-0 z-50 bg-black/76 backdrop-blur-xl flex flex-col p-4 sm:p-6"
           onClick={revokePreview}
         >
           <div className="flex items-center justify-between text-[#f3f1ec] pb-4">
@@ -798,7 +807,7 @@ export function MediaLibraryView() {
               type="button"
               onClick={revokePreview}
               aria-label="Close preview"
-              className="w-10 h-10 inline-flex items-center justify-center text-neutral-300 hover:text-white cursor-pointer"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center border border-white/15 bg-white/10 text-neutral-200 hover:text-white hover:bg-white/20 backdrop-blur-sm transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -810,13 +819,13 @@ export function MediaLibraryView() {
             {previewLoading ? (
               <p className="font-mono text-xs text-neutral-300">Fetching authenticated blob...</p>
             ) : previewType === 'video' && previewUrl ? (
-              <video src={previewUrl} controls className="max-h-full max-w-full" />
+              <video src={previewUrl} controls className="max-h-full max-w-full rounded-lg" />
             ) : previewUrl ? (
               <img
                 src={previewUrl}
                 alt={previewTitle}
                 referrerPolicy="no-referrer"
-                className="max-h-full max-w-full object-contain"
+                className="max-h-full max-w-full object-contain rounded-lg"
               />
             ) : null}
           </div>

@@ -12,6 +12,7 @@ import { verifyPublicUrlRevoked } from '@/lib/mediaStorageAdapter';
 import { EditorialButton } from '@/components/EditorialButton';
 import { EditorialErrorState, EditorialLoadingState } from '@/components/EditorialStates';
 import {
+  ADMIN_INPUT_CLASS,
   AdminSectionHeader,
   ToastBanner,
   VisibilityLabel,
@@ -152,8 +153,8 @@ export function PrivacyView() {
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <section className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-5">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase text-[var(--accent)]">
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-5">
+          <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--accent)]">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             <span>Media Verification Defaults</span>
           </div>
@@ -190,8 +191,8 @@ export function PrivacyView() {
           </EditorialButton>
         </section>
 
-        <section className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-5">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase text-[var(--accent)]">
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-5">
+          <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--accent)]">
             <Lock className="w-4 h-4" aria-hidden="true" />
             <span>Currently Location Exposure</span>
           </div>
@@ -231,34 +232,34 @@ export function PrivacyView() {
         <h2 className="font-display text-2xl font-medium text-[var(--text)]">
           Vault Audit ({privateMedia.length} private · {publicMedia.length} public)
         </h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto subtle-scrollbar rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border)] font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                <th className="py-3 pr-4 font-normal">Title</th>
-                <th className="py-3 pr-4 font-normal">Area</th>
-                <th className="py-3 pr-4 font-normal">Visibility</th>
-                <th className="py-3 font-normal">GPS Verified</th>
+              <tr className="border-b border-[var(--border)] font-mono text-[11px] text-[var(--text-muted)] bg-[var(--bg-subtle)]">
+                <th className="py-3 px-4 font-normal">Title</th>
+                <th className="py-3 px-4 font-normal">Area</th>
+                <th className="py-3 px-4 font-normal">Visibility</th>
+                <th className="py-3 px-4 font-normal">GPS Verified</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)] text-sm">
               {media.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-6 text-xs text-[var(--text-muted)]">
+                  <td colSpan={4} className="py-6 px-4 text-xs text-[var(--text-muted)]">
                     No media assets recorded yet.
                   </td>
                 </tr>
               ) : (
                 media.map((m) => (
-                  <tr key={m.id}>
-                    <td className="py-3 pr-4 text-[var(--text)]">{m.title}</td>
-                    <td className="py-3 pr-4 font-mono text-xs text-[var(--text-secondary)] uppercase">
+                  <tr key={m.id} className="hover:bg-[var(--surface)]/40 transition-colors">
+                    <td className="py-3 px-4 text-[var(--text)]">{m.title}</td>
+                    <td className="py-3 px-4 font-mono text-xs text-[var(--text-secondary)] capitalize">
                       {m.storageBucketArea}
                     </td>
-                    <td className="py-3 pr-4">
+                    <td className="py-3 px-4">
                       <VisibilityLabel visibility={m.visibility} />
                     </td>
-                    <td className="py-3 font-mono text-xs text-[var(--text-secondary)]">
+                    <td className="py-3 px-4 font-mono text-xs text-[var(--text-secondary)]">
                       {m.mediaType === 'video' ? 'N/A (video)' : m.exifGpsVerified ? 'Verified free' : 'Not verified'}
                     </td>
                   </tr>
@@ -270,7 +271,7 @@ export function PrivacyView() {
       </section>
 
       {/* Old public URL revocation checker */}
-      <section className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4">
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-4">
         <h3 className="font-display text-xl font-medium text-[var(--text)]">
           Verify Revoked Public URL
         </h3>
@@ -280,7 +281,7 @@ export function PrivacyView() {
             value={revokeUrlInput}
             onChange={(e) => setRevokeUrlInput(e.target.value)}
             placeholder="https://firebasestorage.googleapis.com/..."
-            className="flex-1 bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2 font-mono text-xs text-[var(--text)]"
+            className={`${ADMIN_INPUT_CLASS} flex-1 font-mono text-xs`}
           />
           <EditorialButton variant="secondary" size="sm" disabled={busy} onClick={() => void handleVerifyRevocation()}>
             Check Status

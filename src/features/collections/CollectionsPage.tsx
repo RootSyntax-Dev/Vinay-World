@@ -113,7 +113,7 @@ export function CollectionsPage() {
                       <div className="md:col-span-5">
                         <Link
                           to={`/collections/${encodeURIComponent(shelf.slug)}`}
-                          className="group block overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:border-amber-500/40 transition-colors"
+                          className="group block overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] transition-colors"
                         >
                           {shelf.coverPublicUrl ? (
                             <CinematicFrame
@@ -160,7 +160,7 @@ export function CollectionsPage() {
                         <div className="pt-1">
                           <Link
                             to={`/collections/${encodeURIComponent(shelf.slug)}`}
-                            className="group inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-1.5 font-mono text-xs text-[var(--text)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--accent)] transition-colors duration-200"
+                            className="group inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/70 px-4 py-2 font-mono text-xs text-[var(--text)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] transition-colors duration-200"
                           >
                             Open shelf
                             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
@@ -179,10 +179,10 @@ export function CollectionsPage() {
                         {items.map((item, itemIdx) => (
                           <div
                             key={item.id}
-                            className="group flex flex-col h-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 p-5 space-y-3 hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
+                            className="group flex flex-col h-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 p-5 space-y-3 hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all duration-200"
                           >
                             {item.publicUrl && (
-                              <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface)] -mx-1 -mt-1 mb-1">
+                              <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] -mx-1 -mt-1 mb-1">
                                 <CinematicFrame
                                   src={item.publicUrl}
                                   alt={item.title}
@@ -208,7 +208,7 @@ export function CollectionsPage() {
                                   rel="noopener noreferrer"
                                   aria-label={`Open ${item.title}`}
                                   title={`Open ${item.title}`}
-                                  className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-amber-500/40 hover:text-[var(--accent)] transition-colors shrink-0"
+                                  className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] transition-colors shrink-0"
                                 >
                                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                                 </a>

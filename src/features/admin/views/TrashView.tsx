@@ -146,38 +146,38 @@ export function TrashView() {
           Items in Trash ({trashed.length})
         </h2>
         {trashed.length === 0 ? (
-          <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-8 text-sm text-[var(--text-secondary)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-8 text-sm text-[var(--text-secondary)]">
             Trash is empty. Soft-deleted content will appear here with a 30-day recovery timer.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto subtle-scrollbar rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[var(--border)] font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                  <th className="py-3 pr-4 font-normal">Title</th>
-                  <th className="py-3 pr-4 font-normal">Section</th>
-                  <th className="py-3 pr-4 font-normal">Recovery Left</th>
-                  <th className="py-3 font-normal text-right">Actions</th>
+                <tr className="border-b border-[var(--border)] font-mono text-[11px] text-[var(--text-muted)] bg-[var(--bg-subtle)]">
+                  <th className="py-3 px-4 font-normal">Title</th>
+                  <th className="py-3 px-4 font-normal">Section</th>
+                  <th className="py-3 px-4 font-normal">Recovery Left</th>
+                  <th className="py-3 px-4 font-normal text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)] text-sm">
                 {trashed.map((item) => {
                   const daysLeft = daysRemainingInTrash(item.trashedAtIso);
                   return (
-                    <tr key={`${item.collection}-${item.id}`}>
-                      <td className="py-4 pr-4">
+                    <tr key={`${item.collection}-${item.id}`} className="hover:bg-[var(--surface)]/40 transition-colors">
+                      <td className="py-4 px-4">
                         <p className="font-medium text-[var(--text)]">{item.title}</p>
-                        <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
                           Trashed {formatAdminDate(item.trashedAtIso)}
                         </p>
                       </td>
-                      <td className="py-4 pr-4 font-mono text-xs text-[var(--text-muted)] capitalize">
+                      <td className="py-4 px-4 font-mono text-xs text-[var(--text-muted)] capitalize">
                         {item.collection}
                       </td>
-                      <td className="py-4 pr-4 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      <td className="py-4 px-4 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                         {daysLeft} {daysLeft === 1 ? 'day' : 'days'}
                       </td>
-                      <td className="py-4 text-right whitespace-nowrap">
+                      <td className="py-4 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <EditorialButton
                             variant="secondary"
@@ -221,11 +221,11 @@ export function TrashView() {
         {jobs.length === 0 ? (
           <p className="text-sm text-[var(--text-muted)] py-4">No deletion queue jobs recorded.</p>
         ) : (
-          <div className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+          <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden">
             {jobs.map((job) => (
               <div key={job.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] capitalize">
                     <span
                       className={
                         job.status === 'completed'

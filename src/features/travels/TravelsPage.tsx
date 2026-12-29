@@ -128,7 +128,7 @@ export function TravelsPage() {
                     <EditorialReveal key={chapter.id}>
                       <Link
                         to={`/travels/${encodeURIComponent(chapter.slug)}`}
-                        className="group grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 p-5 sm:p-7 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 items-center hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
+                        className="group grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 p-5 sm:p-7 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 items-center hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all duration-200"
                       >
                         <div
                           className={`lg:col-span-7 ${
@@ -143,7 +143,7 @@ export function TravelsPage() {
                               imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                             />
                           ) : (
-                            <div className="aspect-[16/10] rounded-lg bg-[var(--surface)] border border-[var(--border)] flex items-end p-8">
+                            <div className="aspect-[16/10] rounded-xl bg-[var(--surface)] border border-[var(--border)] flex items-end p-8">
                               <MetadataLine
                                 items={[chapter.regionLabel, chapter.countryLabel, chapter.year]}
                               />
@@ -156,20 +156,14 @@ export function TravelsPage() {
                             imageLeft ? 'lg:order-2' : 'lg:order-1'
                           }`}
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            {chapter.year && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
-                                {chapter.year}
-                              </span>
-                            )}
-                            <MetadataLine
-                              items={[
-                                chapter.regionLabel,
-                                chapter.countryLabel,
-                                formatEditorialDate(chapter.publishedAtIso),
-                              ]}
-                            />
-                          </div>
+                          <MetadataLine
+                            items={[
+                              chapter.year,
+                              chapter.regionLabel,
+                              chapter.countryLabel,
+                              formatEditorialDate(chapter.publishedAtIso),
+                            ]}
+                          />
                           <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
                             {chapter.title}
                           </h2>

@@ -83,9 +83,9 @@ export function TimelinePage() {
                 </motion.span>
 
                 <EditorialReveal delay={Math.min(idx * 0.05, 0.2)}>
-                  <article className="bg-black/[0.02] dark:bg-white/[0.02] border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 transition-colors duration-300 p-6 sm:p-8 space-y-3">
+                  <article className="rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors duration-200 p-6 sm:p-8 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-[0.06em] uppercase">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tracking-[0.04em]">
                         <span className="text-[var(--accent)] font-medium">{item.yearLabel}</span>
                         {item.period && (
                           <>

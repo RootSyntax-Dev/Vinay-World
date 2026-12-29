@@ -14,6 +14,8 @@ import { EditorialErrorState, EditorialLoadingState } from '@/components/Editori
 import {
   ADMIN_INPUT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  ADMIN_VIEW_LIVE_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -21,6 +23,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import type { AdminTimelineRecord, Visibility } from '@/types/admin';
@@ -49,6 +52,7 @@ export function TimelineAdminView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<TimelineForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [busy, setBusy] = useState(false);
@@ -168,6 +172,7 @@ export function TimelineAdminView() {
       await softDeleteRecord(user.uid, 'timeline', selectedId);
       setTrashOpen(false);
       applyNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Milestone moved to Trash.' });
       await load();
     } catch (err) {
@@ -192,12 +197,21 @@ export function TimelineAdminView() {
               href="/timeline"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-black/30 dark:hover:border-white/30 transition-colors"
+              className={ADMIN_VIEW_LIVE_CLASS}
             >
               <span>View Live</span>
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
-            <EditorialButton size="sm" onClick={() => requestSwitch(applyNew)}>
+            <EditorialButton
+              size="sm"
+              onClick={() =>
+                requestSwitch(() => {
+                  applyNew();
+                  setMobileEditorOpen(true);
+                  scrollAdminPanelToTop();
+                })
+              }
+            >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>New Milestone</span>
             </EditorialButton>
@@ -207,8 +221,8 @@ export function TimelineAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <ul className="xl:col-span-4 divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <ul className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar`}>
           {items.length === 0 ? (
             <li className="p-5 text-xs text-[var(--text-muted)]">No milestones yet. Create your first milestone to replace the curated overview.</li>
           ) : (
@@ -216,7 +230,13 @@ export function TimelineAdminView() {
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => requestSwitch(() => applySelection(item))}
+                  onClick={() =>
+                    requestSwitch(() => {
+                      applySelection(item);
+                      setMobileEditorOpen(true);
+                      scrollAdminPanelToTop();
+                    })
+                  }
                   className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
                     selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                   }`}
@@ -237,7 +257,8 @@ export function TimelineAdminView() {
           )}
         </ul>
 
-        <div className="xl:col-span-8 space-y-6">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-6`}>
+          <AdminBackToListButton label="Back to Timeline" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -262,7 +283,7 @@ export function TimelineAdminView() {
                     href="/timeline"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                    className={ADMIN_VIEW_LIVE_CLASS}
                   >
                     <span>View Live</span>
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />

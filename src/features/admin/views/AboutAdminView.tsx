@@ -16,6 +16,7 @@ import { SafeMarkdown } from '@/components/SafeMarkdown';
 import {
   ADMIN_INPUT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -23,6 +24,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import type { AdminProfileRecord, Visibility } from '@/types/admin';
 
@@ -41,6 +43,7 @@ export function AboutAdminView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<ProfileForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [busy, setBusy] = useState(false);
@@ -134,6 +137,7 @@ export function AboutAdminView() {
       await softDeleteRecord(user.uid, 'profile', selectedId);
       setTrashOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Chapter moved to Trash.' });
       await load();
     } catch (err) {
@@ -153,7 +157,14 @@ export function AboutAdminView() {
         title="Profile Chapters"
         description="Edit ordered identity chapters shown on /about. New chapters start as drafts."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton
+            size="sm"
+            onClick={() => {
+              startNew();
+              setMobileEditorOpen(true);
+              scrollAdminPanelToTop();
+            }}
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Chapter</span>
           </EditorialButton>
@@ -161,8 +172,8 @@ export function AboutAdminView() {
       />
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <ul className="xl:col-span-4 divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <ul className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar`}>
           {items.length === 0 ? (
             <li className="p-5 text-xs text-[var(--text-muted)]">No chapters yet.</li>
           ) : (
@@ -170,7 +181,11 @@ export function AboutAdminView() {
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => selectItem(item)}
+                  onClick={() => {
+                    selectItem(item);
+                    setMobileEditorOpen(true);
+                    scrollAdminPanelToTop();
+                  }}
                   className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                     selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                   }`}
@@ -191,7 +206,8 @@ export function AboutAdminView() {
           )}
         </ul>
 
-        <div className="xl:col-span-8 space-y-5">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-5`}>
+          <AdminBackToListButton label="Back to Chapters" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -286,11 +302,11 @@ export function AboutAdminView() {
               <ScheduleReadyNotice />
             </div>
 
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4">
-              <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                Live Preview
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-4">
+              <p className="font-mono text-[11px] tracking-[0.04em] text-[var(--text-muted)]">
+                Live preview
               </p>
-              <h3 className="font-display text-3xl font-medium text-[var(--text)]">
+              <h3 className="font-display text-3xl font-medium tracking-[-0.02em] text-[var(--text)]">
                 {form.title || 'Chapter title'}
               </h3>
               <SafeMarkdown content={form.body || '_Markdown preview appears here._'} className="!text-sm" />

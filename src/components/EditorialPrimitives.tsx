@@ -55,13 +55,14 @@ export function SectionHeader({
     >
       <div className="space-y-1.5 max-w-2xl">
         {(indexLabel || countLabel) && (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-[var(--text-muted)] tabular-nums">
             {indexLabel && <span>{indexLabel}</span>}
-            {countLabel && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] text-[10px] tracking-[0.08em] text-[var(--text-secondary)]">
-                {countLabel}
+            {indexLabel && countLabel && (
+              <span aria-hidden="true" className="text-[var(--border-strong)]">
+                ·
               </span>
             )}
+            {countLabel && <span>{countLabel}</span>}
           </div>
         )}
         <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">

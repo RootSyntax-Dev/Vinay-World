@@ -336,23 +336,23 @@ export function CoverMediaPicker({
 
       {/* Selected Cover Trigger */}
       <div className="relative">
-        <div className="flex items-stretch border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)] transition-colors">
+        <div className="flex items-stretch rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)] transition-colors overflow-hidden">
           <button
             type="button"
             aria-expanded={open}
             aria-haspopup="listbox"
             onClick={() => setOpen((prev) => !prev)}
-            className="flex-1 min-w-0 flex items-center gap-3 p-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            className="flex-1 min-w-0 flex items-center gap-3 p-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           >
             {effectiveUrl ? (
               <img
                 src={effectiveUrl}
                 alt={selectedItem?.altText || selectedItem?.title || 'Selected cover'}
                 referrerPolicy="no-referrer"
-                className="w-11 h-11 shrink-0 object-cover object-[50%_20%] border border-[var(--border)] bg-[var(--surface)]"
+                className="w-11 h-11 shrink-0 rounded-lg object-cover object-[50%_20%] border border-[var(--border)] bg-[var(--surface)]"
               />
             ) : (
-              <span className="w-11 h-11 shrink-0 flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
+              <span className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
                 <ImageIcon className="w-4 h-4" aria-hidden="true" />
               </span>
             )}
@@ -401,10 +401,10 @@ export function CoverMediaPicker({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
-              className="absolute left-0 right-0 z-40 mt-1.5 border border-[var(--border-strong)] bg-[var(--bg)] shadow-2xl overflow-hidden"
+              className="absolute left-0 right-0 z-40 mt-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] shadow-2xl overflow-hidden"
             >
               {/* Search, album filter & inline upload CTA */}
-              <div className="p-2.5 border-b border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
+              <div className="p-3 border-b border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Search
@@ -417,26 +417,26 @@ export function CoverMediaPicker({
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search by title, album, or caption..."
-                      className="w-full bg-[var(--bg)] border border-[var(--border)] pl-8 pr-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                      className="w-full rounded-lg bg-[var(--bg)] border border-[var(--border)] pl-8 pr-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={uploading || !user || !cloudinaryStatus.configured}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-[var(--text)] text-[var(--bg)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] disabled:opacity-45 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--text)] text-[var(--bg)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] disabled:opacity-45 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
                     {uploading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     ) : (
                       <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{uploading ? 'Uploading…' : '+ Upload New Image'}</span>
+                    <span>{uploading ? 'Uploading…' : 'Upload Image'}</span>
                   </button>
                 </div>
 
                 {albums.length > 2 && (
-                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     {albums.map((album) => {
                       const active = albumFilter === album;
                       return (
@@ -444,7 +444,7 @@ export function CoverMediaPicker({
                           key={album}
                           type="button"
                           onClick={() => setAlbumFilter(album)}
-                          className={`px-2 py-1 font-mono text-[10px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                             active
                               ? 'bg-[var(--text)] text-[var(--bg)]'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--surface)]'
@@ -464,7 +464,7 @@ export function CoverMediaPicker({
               </div>
 
               {/* Option list */}
-              <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border)]">
+              <div className="max-h-72 overflow-y-auto subtle-scrollbar divide-y divide-[var(--border)]">
                 {/* None option */}
                 <button
                   type="button"
@@ -548,7 +548,7 @@ export function CoverMediaPicker({
       </div>
 
       {showPreview && effectiveUrl && (
-        <div className="aspect-[16/9] max-w-xs overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+        <div className="aspect-[16/9] max-w-xs overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <img
             src={effectiveUrl}
             alt={selectedItem?.altText || 'Selected cover preview'}

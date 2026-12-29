@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useReadingTheme } from '@/app/ThemeContext';
 import { EDITORIAL_EASE } from './EditorialPrimitives';
+import { ThemeToggle } from './ThemeToggle';
 
 const PRIMARY_NAV = [
   { label: 'Visuals', to: '/visuals', cue: 'Photo Gallery' },
@@ -26,7 +26,6 @@ const MOBILE_DRAWER_SECONDARY = [
 export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const { theme, setTheme } = useReadingTheme();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -36,8 +35,13 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
     if (!mobileOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen]);
 
@@ -65,7 +69,9 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
               title={`${item.label} — ${item.cue}`}
               className={({ isActive }) =>
                 `relative py-1 whitespace-nowrap shrink-0 transition-colors duration-200 ${
-                  isActive ? 'text-[var(--text)] font-medium' : 'hover:text-[var(--text)]'
+                  isActive
+                    ? 'text-[var(--text)] font-medium'
+                    : 'editorial-link hover:text-[var(--text)]'
                 }`
               }
             >
@@ -94,7 +100,7 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
               onClick={onOpenSearch}
               aria-label="Quick search across archive (Ctrl+K)"
               title="Search archive (Cmd/Ctrl + K)"
-              className="inline-flex items-center gap-2 h-9 px-2.5 md:px-3 border border-[var(--border)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 h-9 px-2.5 md:px-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline font-mono text-[10px] tracking-[0.04em] text-[var(--text-muted)]">
@@ -106,7 +112,7 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
           <Link
             to="/about"
             title="About — Story & Principles"
-            className="hidden md:inline-flex items-center px-4 py-2 text-xs font-medium tracking-[0.02em] bg-[var(--text)] text-[var(--bg)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors duration-200 whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex items-center rounded-lg px-4 py-2 text-xs font-medium tracking-[0.02em] bg-[var(--text)] text-[var(--bg)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors duration-200 whitespace-nowrap shrink-0"
           >
             About
           </Link>
@@ -116,7 +122,7 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((open) => !open)}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 text-[var(--text)] cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -124,19 +130,54 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
       </div>
     </header>
 
-    {/* Full-height frosted-glass editorial mobile drawer (< 768px) */}
+    {/* Floating translucent frosted-glass mobile popup (< 768px) */}
     <AnimatePresence>
-        {mobileOpen && (
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 glass-backdrop"
+            aria-hidden="true"
+          />
+
           <motion.nav
             aria-label="Mobile navigation"
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
+            initial={{ opacity: 0, y: -12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.97 }}
             transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
-            className="fixed inset-x-0 top-16 bottom-0 z-50 md:hidden bg-[var(--bg)]/95 backdrop-blur-xl border-t border-[var(--border)] flex flex-col justify-between px-6 py-8 overflow-y-auto"
+            className="fixed top-3 left-3 right-3 sm:left-auto sm:right-5 sm:w-[360px] max-h-[calc(100dvh-1.5rem)] rounded-2xl border glass-popup flex flex-col overflow-hidden"
           >
-            <div className="space-y-8">
-              {/* Quick search trigger inside drawer */}
+            {/* Compact popup header */}
+            <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)]/60">
+              <Link
+                to="/"
+                onClick={() => setMobileOpen(false)}
+                className="font-display text-xl font-medium tracking-[-0.02em] text-[var(--text)]"
+              >
+                Vinay.World
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation menu"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[var(--border)]/70 glass-surface text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto subtle-scrollbar px-5 py-5 space-y-5">
+              {/* Quick search trigger inside popup */}
               {onOpenSearch && (
                 <button
                   type="button"
@@ -144,26 +185,26 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
                     setMobileOpen(false);
                     onOpenSearch();
                   }}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] text-sm text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border)]/75 glass-surface text-sm text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2.5">
                     <Search className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
                     <span>Search the archive...</span>
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  <span className="font-mono text-[10px] tracking-[0.04em] text-[var(--text-muted)]">
                     ⌘K
                   </span>
                 </button>
               )}
 
-              {/* Large serif navigation links with active dot indicator */}
-              <div className="flex flex-col divide-y divide-[var(--border)]">
+              {/* Refined editorial links with active dot indicator */}
+              <div className="flex flex-col divide-y divide-[var(--border)]/55">
                 {MOBILE_DRAWER_MAIN.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     className={({ isActive }) =>
-                      `py-4 flex items-center justify-between gap-4 transition-colors ${
+                      `py-3 flex items-center justify-between gap-4 transition-colors ${
                         isActive
                           ? 'text-[var(--text)]'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
@@ -172,16 +213,16 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
                   >
                     {({ isActive }) => (
                       <>
-                        <span className="inline-flex items-center gap-3 font-display text-3xl font-medium tracking-[-0.025em] leading-none">
+                        <span className="inline-flex items-center gap-2.5 font-display text-[26px] font-medium tracking-[-0.02em] leading-none">
                           {isActive && (
                             <span
-                              className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0"
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
                               aria-hidden="true"
                             />
                           )}
                           <span>{item.label}</span>
                         </span>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                        <span className="font-mono text-[10px] tracking-[0.02em] text-[var(--text-muted)] shrink-0 text-right">
                           {item.cue}
                         </span>
                       </>
@@ -190,15 +231,16 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
                 ))}
               </div>
 
-              <div className="flex items-center gap-6 pt-1">
+              {/* Secondary links + theme switcher */}
+              <div className="flex items-center gap-5 pt-1">
                 {MOBILE_DRAWER_SECONDARY.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     className={({ isActive }) =>
-                      `font-mono text-xs uppercase tracking-[0.12em] transition-colors ${
+                      `font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
                         isActive
-                          ? 'text-amber-700 dark:text-amber-400 font-medium'
+                          ? 'text-[var(--accent)] font-medium'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`
                     }
@@ -207,49 +249,18 @@ export function SiteHeader({ onOpenSearch }: { onOpenSearch?: () => void }) {
                   </NavLink>
                 ))}
               </div>
-            </div>
 
-            {/* Bottom theme switcher pill */}
-            <div className="pt-8 mt-8 border-t border-[var(--border)] flex items-center justify-between gap-4">
-              <span className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                Appearance
-              </span>
-              <div
-                role="group"
-                aria-label="Color theme"
-                className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
-              >
-                <button
-                  type="button"
-                  aria-pressed={theme === 'light'}
-                  onClick={() => setTheme('light')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    theme === 'light'
-                      ? 'bg-[var(--text)] text-[var(--bg)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Light</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={theme === 'dark'}
-                  onClick={() => setTheme('dark')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    theme === 'dark'
-                      ? 'bg-[var(--text)] text-[var(--bg)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Dark</span>
-                </button>
+              <div className="pt-4 border-t border-[var(--border)]/60 flex items-center justify-between gap-4">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Appearance
+                </span>
+                <ThemeToggle />
               </div>
             </div>
           </motion.nav>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
+    </AnimatePresence>
     </>
   );
 }

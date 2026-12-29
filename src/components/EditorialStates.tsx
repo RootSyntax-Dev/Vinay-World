@@ -16,16 +16,16 @@ export function EditorialLoadingState({
       className="max-w-[1360px] mx-auto px-6 md:px-10 py-16 space-y-10"
     >
       <div className="space-y-3 border-b border-[var(--border)] pb-8">
-        <div className="h-3 w-28 bg-[var(--surface)] animate-pulse" />
-        <div className="h-10 w-2/3 max-w-md bg-[var(--surface)] animate-pulse" />
+        <div className="h-3 w-28 rounded-full bg-[var(--surface)] animate-pulse" />
+        <div className="h-10 w-2/3 max-w-md rounded-lg bg-[var(--surface)] animate-pulse" />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
         {Array.from({ length: rows }).map((_, idx) => (
           <div key={idx} className="space-y-4">
-            <div className="aspect-[4/3] w-full bg-[var(--surface)] animate-pulse" />
-            <div className="h-3 w-24 bg-[var(--surface)] animate-pulse" />
-            <div className="h-6 w-4/5 bg-[var(--surface)] animate-pulse" />
-            <div className="h-4 w-full bg-[var(--surface)] animate-pulse" />
+            <div className="aspect-[4/3] w-full rounded-xl bg-[var(--surface)] animate-pulse" />
+            <div className="h-3 w-24 rounded-full bg-[var(--surface)] animate-pulse" />
+            <div className="h-6 w-4/5 rounded-lg bg-[var(--surface)] animate-pulse" />
+            <div className="h-4 w-full rounded-lg bg-[var(--surface)] animate-pulse" />
           </div>
         ))}
       </div>
@@ -48,7 +48,7 @@ export function EditorialErrorState({
       role="alert"
       className="max-w-[1360px] mx-auto px-6 md:px-10 py-16"
     >
-      <div className="max-w-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-8 space-y-4">
+      <div className="max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-8 space-y-4">
         <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-[var(--accent)]">
           <AlertCircle className="w-4 h-4" aria-hidden="true" />
           <span>Notice</span>

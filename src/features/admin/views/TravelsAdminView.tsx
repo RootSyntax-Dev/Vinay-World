@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import {
   createTravel,
@@ -23,6 +23,7 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -31,6 +32,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { useKeyboardSave } from '../hooks/useKeyboardSave';
@@ -77,6 +79,7 @@ export function TravelsAdminView() {
   const [search, setSearch] = useState('');
   const [visFilter, setVisFilter] = useState<'all' | Visibility>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<TravelForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [slugCustom, setSlugCustom] = useState(false);
@@ -86,11 +89,13 @@ export function TravelsAdminView() {
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
-  // New block inline form
+  // Add / edit block inline form
+  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [blockType, setBlockType] = useState<AdminTravelBlockRecord['type']>('prose');
   const [blockContent, setBlockContent] = useState('');
   const [blockCaption, setBlockCaption] = useState('');
   const [blockMediaIds, setBlockMediaIds] = useState('');
+  const blockFormRef = useRef<HTMLDivElement | null>(null);
   const blockContentRef = useRef<HTMLTextAreaElement | null>(null);
   const blockMediaInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -137,6 +142,11 @@ export function TravelsAdminView() {
     setForm(next);
     setSavedSnap(JSON.stringify(next));
     setSlugCustom(true);
+    setEditingBlockId(null);
+    setBlockType('prose');
+    setBlockContent('');
+    setBlockCaption('');
+    setBlockMediaIds('');
     const blks = await listTravelBlocks(item.id).catch(() => []);
     setBlocks(blks);
   };
@@ -149,6 +159,11 @@ export function TravelsAdminView() {
     setForm(next);
     setSavedSnap(JSON.stringify(next));
     setSlugCustom(false);
+    setEditingBlockId(null);
+    setBlockType('prose');
+    setBlockContent('');
+    setBlockCaption('');
+    setBlockMediaIds('');
     setBlocks([]);
   };
 
@@ -326,28 +341,54 @@ export function TravelsAdminView() {
     setBlockMediaIds(next.join(', '));
   };
 
-  const handleAddBlock = async () => {
+  const resetBlockForm = () => {
+    setEditingBlockId(null);
+    setBlockType('prose');
+    setBlockContent('');
+    setBlockCaption('');
+    setBlockMediaIds('');
+  };
+
+  const startEditBlock = (block: AdminTravelBlockRecord) => {
+    setEditingBlockId(block.id);
+    setBlockType(block.type);
+    setBlockContent(block.content ?? '');
+    setBlockCaption(block.caption ?? '');
+    setBlockMediaIds((block.mediaIds ?? []).join(', '));
+    requestAnimationFrame(() => {
+      blockFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (block.type === 'image' || block.type === 'gallery') {
+        blockMediaInputRef.current?.focus();
+      } else {
+        blockContentRef.current?.focus();
+      }
+    });
+  };
+
+  const handleSaveBlock = async () => {
     if (!user || !selectedId) return;
+    const existing = editingBlockId ? blocks.find((x) => x.id === editingBlockId) : null;
     setBusy(true);
     try {
       const mediaIds = blockMediaIds
         .split(',')
         .map((x) => x.trim())
         .filter(Boolean);
-      await saveTravelBlock(user.uid, selectedId, null, {
-        order: blocks.length * 10,
+      await saveTravelBlock(user.uid, selectedId, editingBlockId, {
+        order: existing ? existing.order : blocks.length * 10,
         type: blockType,
         content: blockContent,
-        caption: blockCaption || null,
+        caption: blockCaption.trim() || null,
         mediaIds,
       });
-      setBlockContent('');
-      setBlockCaption('');
-      setBlockMediaIds('');
+      resetBlockForm();
       setBlocks(await listTravelBlocks(selectedId));
-      setNotice({ kind: 'success', message: 'Block added.' });
+      setNotice({ kind: 'success', message: existing ? 'Block updated.' : 'Block added.' });
     } catch (err) {
-      setNotice({ kind: 'error', message: err instanceof Error ? err.message : 'Failed to add block.' });
+      setNotice({
+        kind: 'error',
+        message: err instanceof Error ? err.message : existing ? 'Failed to update block.' : 'Failed to add block.',
+      });
     } finally {
       setBusy(false);
     }
@@ -390,6 +431,7 @@ export function TravelsAdminView() {
     setBusy(true);
     try {
       await deleteTravelBlock(selectedId, blockId);
+      if (editingBlockId === blockId) resetBlockForm();
       setBlocks(await listTravelBlocks(selectedId));
       setNotice({ kind: 'success', message: 'Block deleted.' });
     } catch (err) {
@@ -421,6 +463,7 @@ export function TravelsAdminView() {
       await softDeleteRecord(user.uid, 'travels', selectedId);
       setTrashOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Travel chapter moved to Trash.' });
       await load();
     } catch (err) {
@@ -440,7 +483,16 @@ export function TravelsAdminView() {
         title="Travel Chapters & Blocks"
         description="Build destination chapters from ordered story blocks using coarse region labels only."
         actions={
-          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
+          <EditorialButton
+            size="sm"
+            onClick={() =>
+              requestSwitch(() => {
+                startNew();
+                setMobileEditorOpen(true);
+                scrollAdminPanelToTop();
+              })
+            }
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Chapter</span>
           </EditorialButton>
@@ -449,8 +501,8 @@ export function TravelsAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <div className="xl:col-span-4 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <div className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 space-y-4`}>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -475,7 +527,7 @@ export function TravelsAdminView() {
             </select>
           </div>
 
-          <ul className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+          <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar">
             {filtered.length === 0 ? (
               <li className="p-5 text-xs text-[var(--text-muted)]">No chapters yet.</li>
             ) : (
@@ -486,11 +538,21 @@ export function TravelsAdminView() {
                     <div
                       role="button"
                       tabIndex={0}
-                      onClick={() => requestSwitch(() => void selectItem(item))}
+                      onClick={() =>
+                        requestSwitch(() => {
+                          void selectItem(item);
+                          setMobileEditorOpen(true);
+                          scrollAdminPanelToTop();
+                        })
+                      }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          requestSwitch(() => void selectItem(item));
+                          requestSwitch(() => {
+                            void selectItem(item);
+                            setMobileEditorOpen(true);
+                            scrollAdminPanelToTop();
+                          });
                         }
                       }}
                       className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
@@ -514,7 +576,7 @@ export function TravelsAdminView() {
                               e.stopPropagation();
                               void handleMoveChapter(item.id, -1);
                             }}
-                            className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                            className="p-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
                           >
                             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -527,7 +589,7 @@ export function TravelsAdminView() {
                               e.stopPropagation();
                               void handleMoveChapter(item.id, 1);
                             }}
-                            className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                            className="p-1 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
                           >
                             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -548,7 +610,8 @@ export function TravelsAdminView() {
           </ul>
         </div>
 
-        <div className="xl:col-span-8 space-y-8">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-8`}>
+          <AdminBackToListButton label="Back to Travels" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -577,7 +640,7 @@ export function TravelsAdminView() {
                     href={`/travels/${encodeURIComponent(selected.slug)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors"
                   >
                     <span>View Live</span>
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -703,12 +766,12 @@ export function TravelsAdminView() {
               <ScheduleReadyNotice />
             </div>
 
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4">
-              <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-4">
+              <p className="font-mono text-[11px] tracking-[0.06em] text-[var(--text-muted)]">
                 Chapter Preview · {readTimeLabel}
               </p>
               {form.coverPublicUrl && (
-                <div className="aspect-[16/9] w-full overflow-hidden border border-[var(--border)] bg-[var(--bg)]">
+                <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
                   <img
                     src={form.coverPublicUrl}
                     alt={form.title || 'Chapter cover'}
@@ -781,15 +844,23 @@ export function TravelsAdminView() {
                 Ordered Story Blocks ({blocks.length})
               </h2>
 
-              <div className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+              <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden">
                 {blocks.length === 0 ? (
                   <p className="p-5 text-xs text-[var(--text-muted)]">No blocks yet. Add prose, images, quotes, or field notes below.</p>
                 ) : (
                   blocks.map((b, idx) => (
-                    <div key={b.id} className="p-4 flex items-start justify-between gap-4">
+                    <div
+                      key={b.id}
+                      className={`p-4 flex items-start justify-between gap-4 transition-colors ${
+                        editingBlockId === b.id
+                          ? 'bg-[var(--surface)] ring-1 ring-inset ring-[var(--accent)]/40'
+                          : ''
+                      }`}
+                    >
                       <div className="space-y-1 min-w-0 flex-1">
                         <p className="font-mono text-[10px] uppercase text-[var(--accent)]">
                           {String(idx + 1).padStart(2, '0')} · {b.type}
+                          {editingBlockId === b.id ? ' · editing' : ''}
                         </p>
                         <p className="text-sm text-[var(--text)] truncate">
                           {b.content || b.mediaIds.join(', ') || '(empty)'}
@@ -798,31 +869,48 @@ export function TravelsAdminView() {
                           <p className="text-xs text-[var(--text-muted)]">{b.caption}</p>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
                           aria-label="Move block up"
+                          title="Move up"
                           disabled={busy || idx === 0}
                           onClick={() => void handleMoveBlock(idx, -1)}
-                          className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 cursor-pointer"
+                          className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 cursor-pointer transition-colors"
                         >
                           <ArrowUp className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           aria-label="Move block down"
+                          title="Move down"
                           disabled={busy || idx === blocks.length - 1}
                           onClick={() => void handleMoveBlock(idx, 1)}
-                          className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 cursor-pointer"
+                          className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 cursor-pointer transition-colors"
                         >
                           <ArrowDown className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
+                          aria-label="Edit block"
+                          title="Edit block"
+                          disabled={busy}
+                          onClick={() => startEditBlock(b)}
+                          className={`p-2 cursor-pointer transition-colors ${
+                            editingBlockId === b.id
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           aria-label="Delete block"
+                          title="Delete block"
                           disabled={busy}
                           onClick={() => void handleRemoveBlock(b.id)}
-                          className="p-2 text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
+                          className="p-2 text-[var(--text-muted)] hover:text-red-400 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -832,30 +920,53 @@ export function TravelsAdminView() {
                 )}
               </div>
 
-              <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-5 space-y-4">
+              <div
+                ref={blockFormRef}
+                className={`rounded-xl border p-5 space-y-4 transition-colors ${
+                  editingBlockId
+                    ? 'border-[var(--accent)]/50 bg-[var(--surface)]/60'
+                    : 'border-[var(--border)] bg-[var(--bg-subtle)]/70'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] text-[var(--text-secondary)]">Add Block</p>
+                  <div className="flex items-center gap-3">
+                    <p className="text-xs font-medium text-[var(--text)]">
+                      {editingBlockId
+                        ? `Edit Block #${String(blocks.findIndex((b) => b.id === editingBlockId) + 1).padStart(2, '0')}`
+                        : 'Add Block'}
+                    </p>
+                    {editingBlockId && (
+                      <button
+                        type="button"
+                        onClick={resetBlockForm}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Cancel edit</span>
+                      </button>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
-                        { type: 'prose', label: '+ Paragraph' },
-                        { type: 'quote', label: '+ Quote' },
-                        { type: 'note', label: '+ Field Note' },
-                        { type: 'image', label: '+ Photo' },
-                        { type: 'gallery', label: '+ Gallery' },
+                        { type: 'prose', label: 'Paragraph' },
+                        { type: 'quote', label: 'Quote' },
+                        { type: 'note', label: 'Field Note' },
+                        { type: 'image', label: 'Photo' },
+                        { type: 'gallery', label: 'Gallery' },
                       ] as const
                     ).map((preset) => (
                       <button
                         key={preset.type}
                         type="button"
                         onClick={() => selectBlockPreset(preset.type)}
-                        className={`px-2.5 py-1 text-[11px] font-mono border transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                           blockType === preset.type
-                            ? 'border-[var(--accent)] text-[var(--text)] bg-[var(--surface)]'
-                            : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
+                            ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)]'
+                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                         }`}
                       >
-                        {preset.label}
+                        {editingBlockId ? preset.label : `+ ${preset.label}`}
                       </button>
                     ))}
                   </div>
@@ -901,7 +1012,7 @@ export function TravelsAdminView() {
                       />
                     </AdminField>
                     {publishedImages.length > 0 && (
-                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1 border border-[var(--border)] bg-[var(--bg)]">
+                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto subtle-scrollbar p-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]">
                         {publishedImages.map((img) => {
                           const isPicked = selectedBlockMediaIds.includes(img.id);
                           const thumb = img.publicUrl || img.secure_url || '';
@@ -911,9 +1022,9 @@ export function TravelsAdminView() {
                               type="button"
                               onClick={() => toggleBlockMediaId(img.id)}
                               title={img.title || img.id}
-                              className={`relative aspect-square overflow-hidden border transition-all cursor-pointer ${
+                              className={`relative aspect-square rounded-lg overflow-hidden border transition-all cursor-pointer ${
                                 isPicked
-                                  ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]'
+                                  ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40'
                                   : 'border-transparent hover:border-[var(--border-strong)] opacity-80 hover:opacity-100'
                               }`}
                             >
@@ -953,10 +1064,31 @@ export function TravelsAdminView() {
                   </AdminField>
                 )}
 
-                <EditorialButton size="sm" variant="secondary" disabled={busy} onClick={() => void handleAddBlock()}>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add Block</span>
-                </EditorialButton>
+                <div className="flex flex-wrap items-center gap-2">
+                  <EditorialButton
+                    size="sm"
+                    variant={editingBlockId ? 'primary' : 'secondary'}
+                    disabled={busy}
+                    onClick={() => void handleSaveBlock()}
+                  >
+                    {editingBlockId ? (
+                      <>
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Update Block</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Add Block</span>
+                      </>
+                    )}
+                  </EditorialButton>
+                  {editingBlockId && (
+                    <EditorialButton size="sm" variant="ghost" disabled={busy} onClick={resetBlockForm}>
+                      Cancel
+                    </EditorialButton>
+                  )}
+                </div>
               </div>
             </section>
           )}

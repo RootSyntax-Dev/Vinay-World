@@ -73,7 +73,7 @@ async function loadPublicIndex(): Promise<PaletteItem[]> {
           id: `story-${p.id}`,
           group: 'Stories',
           title: p.title,
-          subtitle: p.summary ? p.summary.slice(0, 72) : 'Featured Story',
+          subtitle: p.summary || 'Featured Story',
           to: `/stories/${encodeURIComponent(p.slug)}`,
           thumbUrl: p.coverPublicUrl,
           keywords: [p.summary, ...p.tags].join(' '),
@@ -87,7 +87,7 @@ async function loadPublicIndex(): Promise<PaletteItem[]> {
           id: `journal-${j.id}`,
           group: 'Journal',
           title: j.title,
-          subtitle: j.category,
+          subtitle: j.category ? j.category.charAt(0).toUpperCase() + j.category.slice(1) : 'Journal',
           to: `/journal/${encodeURIComponent(j.slug)}`,
           thumbUrl: j.coverPublicUrl,
           keywords: [j.excerpt, ...j.tags].join(' '),
@@ -130,7 +130,7 @@ async function loadPublicIndex(): Promise<PaletteItem[]> {
           id: `collection-${col.id}`,
           group: 'Collections',
           title: col.title,
-          subtitle: col.description ? col.description.slice(0, 72) : 'Collection shelf',
+          subtitle: col.description || 'Collection shelf',
           to: `/collections/${encodeURIComponent(col.slug)}`,
           thumbUrl: col.coverPublicUrl,
           keywords: col.description,
@@ -181,19 +181,19 @@ async function loadPublicIndex(): Promise<PaletteItem[]> {
 function GroupIcon({ group }: { group: PaletteItem['group'] }) {
   switch (group) {
     case 'Stories':
-      return <Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />;
+      return <Sparkles className="w-4 h-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />;
     case 'Journal':
-      return <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
+      return <BookOpen className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
     case 'Travels':
-      return <Compass className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
+      return <Compass className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
     case 'Visuals':
-      return <Camera className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
+      return <Camera className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
     case 'Culture':
-      return <Film className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
+      return <Film className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
     case 'Collections':
-      return <Layers className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
+      return <Layers className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
     default:
-      return <ArrowRight className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />;
+      return <ArrowRight className="w-4 h-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />;
   }
 }
 
@@ -342,19 +342,19 @@ export function CommandPalette({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 backdrop-blur-xs px-4 pt-[10vh] pb-8"
+          className="fixed inset-0 z-50 flex items-start justify-center glass-backdrop px-3 sm:px-4 pt-[6vh] sm:pt-[10vh] pb-6"
         >
           <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.985 }}
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.99 }}
+            exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-[var(--bg-subtle)] border border-[var(--border-strong)] shadow-2xl overflow-hidden flex flex-col max-h-[76vh]"
+            className="w-full max-w-2xl rounded-2xl border glass-popup overflow-hidden flex flex-col max-h-[82dvh] sm:max-h-[74vh]"
           >
-            {/* Search bar */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)] bg-[var(--bg)]">
-              <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+            {/* Modern Search Input */}
+            <div className="shrink-0 flex items-center gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[var(--border)]/65">
+              <Search className="w-[18px] h-[18px] text-[var(--text-muted)] shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -363,23 +363,36 @@ export function CommandPalette({
                   setQueryText(e.target.value);
                   setActiveIndex(0);
                 }}
-                placeholder="Search stories, journal, travels, visuals, collections..."
+                placeholder="Search stories, journal, travels, visuals..."
                 aria-label="Search Vinay.World"
                 aria-controls="command-palette-list"
-                className="flex-1 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
+              {queryText && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQueryText('');
+                    setActiveIndex(0);
+                    inputRef.current?.focus();
+                  }}
+                  className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-1 rounded-md hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer shrink-0"
+                >
+                  Clear
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close search"
-                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Interactive section filter bar */}
-            <div className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--border)] overflow-x-auto bg-[var(--bg-subtle)]">
+            {/* Clean scrollable pill filter bar (scrollbar hidden on all devices) */}
+            <div className="shrink-0 flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 border-b border-[var(--border)] overflow-x-auto overflow-y-hidden no-scrollbar">
               {FILTER_TABS.map((tab) => {
                 const isSelected = activeGroup === tab;
                 return (
@@ -390,10 +403,10 @@ export function CommandPalette({
                       setActiveGroup(tab);
                       setActiveIndex(0);
                     }}
-                    className={`px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--text)] text-[var(--bg)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
                     {tab}
@@ -402,14 +415,14 @@ export function CommandPalette({
               })}
             </div>
 
-            {/* Results list */}
+            {/* Clean results list with thin theme-matched scrollbar */}
             <div
               id="command-palette-list"
               role="listbox"
-              className="overflow-y-auto py-1 divide-y divide-[var(--border)]/60"
+              className="flex-1 min-h-0 overflow-y-auto subtle-scrollbar px-2.5 py-2 space-y-3"
             >
               {groupedResults.length === 0 ? (
-                <div className="px-5 py-12 text-center space-y-2">
+                <div className="px-5 py-14 text-center space-y-2">
                   <Milestone className="w-5 h-5 text-[var(--text-muted)] mx-auto" aria-hidden="true" />
                   <p className="text-sm text-[var(--text-secondary)]">
                     {loadingIndex ? 'Searching archive…' : `No matches for “${queryText || activeGroup}”`}
@@ -419,12 +432,16 @@ export function CommandPalette({
                 (() => {
                   let runningIdx = 0;
                   return groupedResults.map(({ group, items }) => (
-                    <div key={group} className="pb-1">
-                      <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-1.5 bg-[var(--bg)]/95 backdrop-blur-xs border-y border-[var(--border)]/60 font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                        <span>{group}</span>
-                        <span className="tabular-nums">{items.length}</span>
+                    <div key={group} className="space-y-1">
+                      <div className="sticky top-0 z-10 flex items-center justify-between px-3 py-1.5 glass-surface rounded-lg">
+                        <span className="font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-muted)]">
+                          {group}
+                        </span>
+                        <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)] bg-[var(--bg-subtle)] px-2 py-0.5 rounded-full">
+                          {items.length}
+                        </span>
                       </div>
-                      <div className="divide-y divide-[var(--border)]/40">
+                      <div className="space-y-0.5">
                         {items.map(({ item }) => {
                           const visualIdx = runningIdx++;
                           const isActive = visualIdx === activeIndex;
@@ -437,10 +454,10 @@ export function CommandPalette({
                               aria-selected={isActive}
                               onMouseEnter={() => setActiveIndex(visualIdx)}
                               onClick={() => handleSelect(item)}
-                              className={`w-full px-4 py-2.5 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer ${
+                              className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left transition-colors duration-150 cursor-pointer ${
                                 isActive
-                                  ? 'bg-[var(--surface)] text-[var(--text)]'
-                                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface)]/60'
+                                  ? 'bg-[var(--bg-subtle)] ring-1 ring-[var(--border)] text-[var(--text)]'
+                                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70'
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
@@ -450,27 +467,29 @@ export function CommandPalette({
                                     alt=""
                                     loading="lazy"
                                     referrerPolicy="no-referrer"
-                                    className="w-9 h-9 rounded object-cover object-[50%_20%] shrink-0 bg-[var(--surface)] border border-[var(--border)]"
+                                    className="w-10 h-10 rounded-lg object-cover object-[50%_20%] shrink-0 bg-[var(--bg-subtle)] border border-[var(--border)]"
                                   />
                                 ) : (
-                                  <span className="w-9 h-9 rounded shrink-0 flex items-center justify-center bg-[var(--bg)] border border-[var(--border)]">
+                                  <span className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center bg-[var(--bg-subtle)] border border-[var(--border)]">
                                     <GroupIcon group={item.group} />
                                   </span>
                                 )}
-                                <div className="min-w-0">
-                                  <p className="text-sm font-medium text-[var(--text)] truncate">
+                                <div className="min-w-0 space-y-0.5">
+                                  <p className="text-sm font-medium text-[var(--text)] truncate leading-snug">
                                     {item.title}
                                   </p>
                                   {item.subtitle && (
-                                    <p className="font-mono text-[11px] text-[var(--text-muted)] truncate">
+                                    <p className="text-xs text-[var(--text-muted)] truncate leading-snug">
                                       {item.subtitle}
                                     </p>
                                   )}
                                 </div>
                               </div>
                               <ArrowRight
-                                className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                                  isActive ? 'text-[var(--accent)] translate-x-0.5' : 'text-[var(--text-muted)] opacity-50'
+                                className={`w-4 h-4 shrink-0 transition-all duration-150 ${
+                                  isActive
+                                    ? 'text-[var(--accent)] opacity-100 translate-x-0.5'
+                                    : 'text-[var(--text-muted)] opacity-0 sm:opacity-35'
                                 }`}
                                 aria-hidden="true"
                               />
@@ -484,14 +503,24 @@ export function CommandPalette({
               )}
             </div>
 
-            {/* Footer key hints */}
-            <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--bg)] flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-              <div className="flex items-center gap-3">
-                <span>↑↓ Navigate</span>
-                <span>↵ Open</span>
-                <span>Esc Close</span>
+            {/* Minimal footer with kbd chips (desktop) + live count */}
+            <div className="shrink-0 px-4 py-2.5 border-t border-[var(--border)]/65 bg-[var(--bg-subtle)]/35 flex items-center justify-between gap-3 text-[11px] text-[var(--text-muted)] tabular-nums">
+              <div className="hidden sm:flex items-center gap-3.5">
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] font-mono text-[10px] text-[var(--text-secondary)]">↑</kbd>
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] font-mono text-[10px] text-[var(--text-secondary)]">↓</kbd>
+                  <span className="ml-0.5">Navigate</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] font-mono text-[10px] text-[var(--text-secondary)]">↵</kbd>
+                  <span className="ml-0.5">Open</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] font-mono text-[10px] text-[var(--text-secondary)]">Esc</kbd>
+                  <span className="ml-0.5">Close</span>
+                </span>
               </div>
-              <span>
+              <span className="font-mono text-[11px] ml-auto">
                 {loadingIndex ? 'Indexing archive…' : `${results.length} result${results.length === 1 ? '' : 's'}`}
               </span>
             </div>

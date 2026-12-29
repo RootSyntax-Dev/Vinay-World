@@ -9,6 +9,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { CommandPalette } from '@/components/CommandPalette';
 import { RouteSeoManager } from '@/components/RouteSeoManager';
 import { EditorialLoadingState } from '@/components/EditorialStates';
+import { ReturnToAdminButton } from '@/components/ReturnToAdminButton';
 import { HomePage } from '@/features/home/HomePage';
 
 // Route-level code splitting so visitors only download the code for pages they open.
@@ -53,6 +54,12 @@ const SocialsPage = lazy(() =>
 const AdminAuthGate = lazy(() =>
   import('@/features/admin/AdminAuthGate').then((m) => ({ default: m.AdminAuthGate }))
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('@/features/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+const TermsOfUsePage = lazy(() =>
+  import('@/features/legal/TermsOfUsePage').then((m) => ({ default: m.TermsOfUsePage }))
+);
 const NotFoundPage = lazy(() =>
   import('@/features/sections/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -89,7 +96,7 @@ function AppShell() {
       >
         Skip to main content
       </a>
-      <SiteHeader onOpenSearch={() => setPaletteOpen(true)} />
+      {!isAdmin && <SiteHeader onOpenSearch={() => setPaletteOpen(true)} />}
       <main id="main-content" tabIndex={-1} className="flex-1 w-full outline-none">
         <div key={isAdmin ? '/admin' : pathname} className="animate-fade-up">
           <Suspense fallback={<EditorialLoadingState label="Loading page" rows={2} />}>
@@ -107,6 +114,8 @@ function AppShell() {
               <Route path="/collections" element={<CollectionsPage />} />
               <Route path="/collections/:slug" element={<CollectionDetailPage />} />
               <Route path="/socials" element={<SocialsPage />} />
+              <Route path="/privacy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms" element={<TermsOfUsePage />} />
               <Route path="/admin/*" element={<AdminAuthGate />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
@@ -114,6 +123,7 @@ function AppShell() {
         </div>
       </main>
       {!isAdmin && <SiteFooter />}
+      <ReturnToAdminButton />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );

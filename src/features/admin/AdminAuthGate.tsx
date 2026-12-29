@@ -70,26 +70,30 @@ export function AdminAuthGate() {
   // Dedicated Unauthorized Access page when a non-owner Google account signs in.
   if (status === 'unauthorized') {
     return (
-      <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-24">
-        <div className="max-w-lg mx-auto border border-red-500/40 bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
-          <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] uppercase text-red-400">
-            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-            <span>Unauthorized Access</span>
+      <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20 sm:py-28">
+        <div className="max-w-lg mx-auto rounded-2xl border border-red-500/30 bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
+          <div className="w-11 h-11 rounded-xl border border-red-500/25 bg-red-500/10 flex items-center justify-center text-red-500 dark:text-red-400">
+            <ShieldAlert className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h1 className="font-display text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
-            Owner access required
-          </h1>
-          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            {error ??
-              'This Google account does not have owner permission for Vinay.World. The session has been signed out automatically.'}
-          </p>
-          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border)]">
+          <div className="space-y-2">
+            <p className="font-mono text-[11px] tracking-[0.06em] text-red-500 dark:text-red-400">
+              Unauthorized Access
+            </p>
+            <h1 className="font-display text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
+              Owner access required
+            </h1>
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+              {error ??
+                'This Google account does not have owner permission for Vinay.World. The session has been signed out automatically.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[var(--border)]">
             <EditorialButton onClick={() => void handleSignIn()} disabled={signingIn} size="sm">
               {signingIn ? 'Opening Google Sign-In...' : 'Try another account'}
             </EditorialButton>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Return to public site</span>
@@ -101,13 +105,13 @@ export function AdminAuthGate() {
   }
 
   return (
-    <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-24">
-      <div className="max-w-md mx-auto border border-[var(--border)] bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
-        <div className="space-y-2">
-          <p className="font-mono text-[11px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-            Private Admin Studio
+    <section className="max-w-[1360px] mx-auto px-6 md:px-10 py-20 sm:py-28">
+      <div className="max-w-md mx-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)] p-8 sm:p-10 space-y-6">
+        <div className="space-y-2.5">
+          <p className="font-mono text-[11px] tracking-[0.06em] text-[var(--accent)]">
+            Private Studio
           </p>
-          <h1 className="font-display text-4xl font-medium tracking-[-0.02em] text-[var(--text)]">
+          <h1 className="font-display text-4xl font-medium tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
             Vinay.World Admin
           </h1>
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -118,7 +122,7 @@ export function AdminAuthGate() {
         {error && (
           <div
             role="alert"
-            className="border border-red-500/40 bg-red-950/20 p-4 text-xs leading-relaxed text-red-200"
+            className="rounded-xl border border-red-500/35 bg-red-500/10 p-4 text-xs leading-relaxed text-red-600 dark:text-red-200"
           >
             {error}
           </div>
@@ -132,7 +136,7 @@ export function AdminAuthGate() {
           {signingIn ? 'Opening Google Sign-In...' : 'Sign in with Google'}
         </EditorialButton>
 
-        <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
+        <div className="pt-4 border-t border-[var(--border)] flex items-center justify-between text-xs">
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
@@ -140,7 +144,7 @@ export function AdminAuthGate() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to public site</span>
           </Link>
-          <span className="font-mono text-[var(--text-muted)]">Single-owner</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">Single-owner</span>
         </div>
       </div>
     </section>

@@ -19,12 +19,14 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import type { AdminSocialRecord } from '@/types/admin';
 
@@ -61,6 +63,7 @@ export function SocialsAdminView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<SocialForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [busy, setBusy] = useState(false);
@@ -204,6 +207,7 @@ export function SocialsAdminView() {
       await deleteSocial(selectedId);
       setDeleteOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Social link removed.' });
       await load();
     } catch (err) {
@@ -223,7 +227,14 @@ export function SocialsAdminView() {
         title="Directory & Official Embeds"
         description="Manage YouTube, Spotify, Instagram, Facebook, X, TikTok, or any custom platform. Lower Order numbers appear first as featured links."
         actions={
-          <EditorialButton size="sm" onClick={startNew}>
+          <EditorialButton
+            size="sm"
+            onClick={() => {
+              startNew();
+              setMobileEditorOpen(true);
+              scrollAdminPanelToTop();
+            }}
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Profile</span>
           </EditorialButton>
@@ -232,19 +243,19 @@ export function SocialsAdminView() {
 
       {/* Server-side API connector availability */}
       {proxyStatus && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs font-mono">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-4 text-xs font-mono">
           <div>
-            <p className="text-[var(--text-muted)] uppercase text-[10px]">Official Embeds</p>
+            <p className="text-[var(--text-muted)] text-[11px]">Official Embeds</p>
             <p className="text-[var(--accent)] mt-0.5">Always enabled (no API key)</p>
           </div>
           <div>
-            <p className="text-[var(--text-muted)] uppercase text-[10px]">YouTube Data API</p>
+            <p className="text-[var(--text-muted)] text-[11px]">YouTube Data API</p>
             <p className={`mt-0.5 ${proxyStatus.youtubeApiConfigured ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
               {proxyStatus.youtubeApiConfigured ? 'Configured server-side' : 'Optional — not configured'}
             </p>
           </div>
           <div>
-            <p className="text-[var(--text-muted)] uppercase text-[10px]">Spotify Web API</p>
+            <p className="text-[var(--text-muted)] text-[11px]">Spotify Web API</p>
             <p className={`mt-0.5 ${proxyStatus.spotifyApiConfigured ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
               {proxyStatus.spotifyApiConfigured ? 'Configured server-side' : 'Optional — not configured'}
             </p>
@@ -254,8 +265,8 @@ export function SocialsAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <ul className="xl:col-span-4 divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <ul className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar`}>
           {items.length === 0 ? (
             <li className="p-5 text-xs text-[var(--text-muted)]">No social profiles yet.</li>
           ) : (
@@ -263,7 +274,11 @@ export function SocialsAdminView() {
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => selectItem(item)}
+                  onClick={() => {
+                    selectItem(item);
+                    setMobileEditorOpen(true);
+                    scrollAdminPanelToTop();
+                  }}
                   className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                     selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                   }`}
@@ -284,7 +299,8 @@ export function SocialsAdminView() {
           )}
         </ul>
 
-        <div className="xl:col-span-8 space-y-6">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-6`}>
+          <AdminBackToListButton label="Back to Socials" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-3">
               <VisibilityLabel visibility={form.isVisible && selectedId ? 'visible' : 'hidden'} />
@@ -304,8 +320,8 @@ export function SocialsAdminView() {
           </div>
 
           {/* Quick platform presets */}
-          <div className="space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          <div className="space-y-2.5">
+            <p className="font-mono text-[11px] text-[var(--text-muted)]">
               Platform Presets
             </p>
             <div className="flex flex-wrap gap-2">
@@ -314,10 +330,10 @@ export function SocialsAdminView() {
                   key={preset.key}
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs border transition-colors cursor-pointer ${
                     form.platformKey === preset.key
-                      ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--bg-subtle)]'
-                      : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                      ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)] font-medium'
+                      : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   {preset.displayName}

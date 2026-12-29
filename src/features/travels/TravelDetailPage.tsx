@@ -128,108 +128,141 @@ export function TravelDetailPage() {
         coverUrl={chapter.coverPublicUrl}
       />
 
-      <div className="max-w-4xl mx-auto px-6 sm:px-8 pb-16 pt-2 space-y-14">
+      <div className="max-w-4xl mx-auto px-6 sm:px-8 pb-16 pt-10 border-t border-[var(--border)] space-y-14">
         {blocks.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)] max-w-3xl mx-auto">
             No story blocks have been added to this published chapter yet.
           </p>
         ) : (
-          blocks.map((block) => {
-            if (block.type === 'prose') {
-              return (
-                <div key={block.id} className="max-w-3xl mx-auto">
-                  <SafeMarkdown content={block.content} />
-                </div>
-              );
-            }
-
-            if (block.type === 'quote') {
-              return (
-                <blockquote
-                  key={block.id}
-                  className="max-w-3xl mx-auto py-8 border-y border-[var(--border)] text-center space-y-3"
-                >
-                  <p className="font-display italic text-3xl sm:text-4xl leading-snug text-[var(--text)]">
-                    “{block.content}”
-                  </p>
-                  {block.caption && (
-                    <footer className="font-mono text-xs text-[var(--text-muted)]">
-                      {block.caption}
-                    </footer>
-                  )}
-                </blockquote>
-              );
-            }
-
-            if (block.type === 'note') {
-              return (
-                <aside
-                  key={block.id}
-                  className="max-w-[68ch] mx-auto border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-2"
-                >
-                  <p className="font-mono text-[10px] tracking-[0.08em] text-[var(--accent)] uppercase">
-                    Field Note
-                  </p>
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {block.content}
-                  </p>
-                </aside>
-              );
-            }
-
-            const blockMedia = block.mediaIds
-              .map((id) => mediaById[id])
-              .filter((m): m is PublicMedia => Boolean(m));
-
-            if (block.type === 'image' && blockMedia[0]) {
-              const m = blockMedia[0];
-              const idx = indexById.get(m.id) ?? 0;
-              return (
-                <figure key={block.id} className="max-w-5xl mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIndex(idx)}
-                    className="block w-full cursor-pointer text-left"
+          (() => {
+            let proseSectionCount = 0;
+            return blocks.map((block) => {
+              if (block.type === 'prose') {
+                proseSectionCount += 1;
+                const sectionNumber = String(proseSectionCount).padStart(2, '0');
+                return (
+                  <section
+                    key={block.id}
+                    className={`max-w-[68ch] mx-auto space-y-5 ${
+                      proseSectionCount > 1 ? 'pt-10 border-t border-[var(--border)]' : ''
+                    }`}
                   >
-                    <CinematicFrame src={m.publicUrl} alt={m.altText} aspectClass="aspect-[16/10]" />
-                  </button>
-                  {(block.caption || m.caption) && (
-                    <FigureCaption text={block.caption || m.caption} />
-                  )}
-                </figure>
-              );
-            }
+                    {block.caption && (
+                      <header className="space-y-1.5">
+                        <p className="font-mono text-[11px] tracking-[0.12em] text-[var(--accent)] tabular-nums">
+                          {sectionNumber}
+                        </p>
+                        <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.1] text-[var(--text)]">
+                          {block.caption}
+                        </h2>
+                      </header>
+                    )}
+                    <SafeMarkdown content={block.content} />
+                  </section>
+                );
+              }
 
-            if (block.type === 'gallery' && blockMedia.length > 0) {
-              return (
-                <figure key={block.id} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {blockMedia.map((m) => {
-                      const idx = indexById.get(m.id) ?? 0;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setLightboxIndex(idx)}
-                          className="group block w-full text-left cursor-pointer"
-                        >
-                          <CinematicFrame
-                            src={m.publicUrl}
-                            alt={m.altText}
-                            aspectClass="aspect-[4/3]"
-                            imgClassName="group-hover:scale-[1.03]"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {block.caption && <FigureCaption text={block.caption} />}
-                </figure>
-              );
-            }
+              if (block.type === 'quote') {
+                return (
+                  <blockquote
+                    key={block.id}
+                    className="max-w-[68ch] mx-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 px-6 sm:px-10 py-8 sm:py-10 text-center space-y-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="block font-display text-4xl leading-none text-[var(--accent)]/70"
+                    >
+                      “
+                    </span>
+                    <p className="font-display italic text-2xl sm:text-3xl leading-snug text-[var(--text)]">
+                      {block.content}
+                    </p>
+                    {block.caption && (
+                      <footer className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--text-muted)] pt-1">
+                        — {block.caption}
+                      </footer>
+                    )}
+                  </blockquote>
+                );
+              }
 
-            return null;
-          })
+              if (block.type === 'note') {
+                return (
+                  <aside
+                    key={block.id}
+                    className="max-w-[68ch] mx-auto rounded-r-xl border border-[var(--border)] border-l-2 border-l-[var(--accent)] bg-[var(--bg-subtle)]/70 p-6 space-y-2.5"
+                  >
+                    <p className="font-mono text-[10px] tracking-[0.14em] text-[var(--accent)] uppercase">
+                      {block.caption || 'Field Note'}
+                    </p>
+                    <p className="text-[15px] leading-[1.75] text-[var(--text-secondary)]">
+                      {block.content}
+                    </p>
+                  </aside>
+                );
+              }
+
+              const blockMedia = block.mediaIds
+                .map((id) => mediaById[id])
+                .filter((m): m is PublicMedia => Boolean(m));
+
+              if (block.type === 'image' && blockMedia[0]) {
+                const m = blockMedia[0];
+                const idx = indexById.get(m.id) ?? 0;
+                return (
+                  <figure key={block.id} className="max-w-5xl mx-auto">
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      className="group block w-full cursor-pointer text-left rounded-xl overflow-hidden border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors"
+                    >
+                      <CinematicFrame
+                        src={m.publicUrl}
+                        alt={m.altText}
+                        aspectClass="aspect-[16/10]"
+                        className="!rounded-none"
+                        imgClassName="group-hover:scale-[1.02]"
+                      />
+                    </button>
+                    {(block.caption || m.caption) && (
+                      <FigureCaption text={block.caption || m.caption} />
+                    )}
+                  </figure>
+                );
+              }
+
+              if (block.type === 'gallery' && blockMedia.length > 0) {
+                return (
+                  <figure key={block.id} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {blockMedia.map((m) => {
+                        const idx = indexById.get(m.id) ?? 0;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setLightboxIndex(idx)}
+                            className="group block w-full text-left cursor-pointer rounded-xl overflow-hidden border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors"
+                          >
+                            <CinematicFrame
+                              src={m.publicUrl}
+                              alt={m.altText}
+                              aspectClass="aspect-[4/3]"
+                              className="!rounded-none"
+                              imgClassName="group-hover:scale-[1.03]"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {block.caption && <FigureCaption text={block.caption} />}
+                  </figure>
+                );
+              }
+
+              return null;
+            });
+          })()
         )}
         <AdjacentNav
           prev={

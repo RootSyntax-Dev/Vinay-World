@@ -72,10 +72,12 @@ export function ExportBackupView() {
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 flex flex-col justify-between space-y-6">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 flex flex-col justify-between space-y-6 hover:border-[var(--border-strong)] transition-colors">
           <div className="space-y-3">
-            <FileJson className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-medium text-[var(--text)]">
+            <div className="w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center">
+              <FileJson className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)]">
               Full JSON Archive
             </h2>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -92,10 +94,12 @@ export function ExportBackupView() {
           </EditorialButton>
         </div>
 
-        <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 flex flex-col justify-between space-y-6">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 flex flex-col justify-between space-y-6 hover:border-[var(--border-strong)] transition-colors">
           <div className="space-y-3">
-            <FileText className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-medium text-[var(--text)]">
+            <div className="w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center">
+              <FileText className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)]">
               Markdown Writing Bundle
             </h2>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -113,10 +117,12 @@ export function ExportBackupView() {
           </EditorialButton>
         </div>
 
-        <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 flex flex-col justify-between space-y-6">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 flex flex-col justify-between space-y-6 hover:border-[var(--border-strong)] transition-colors">
           <div className="space-y-3">
-            <ImageIcon className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-medium text-[var(--text)]">
+            <div className="w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] flex items-center justify-center">
+              <ImageIcon className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--text)]">
               Media Manifest (SHA-256)
             </h2>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -146,7 +152,7 @@ export function ExportBackupView() {
           </p>
         </div>
 
-        <pre className="p-4 overflow-x-auto bg-[var(--bg-subtle)] border border-[var(--border)] font-mono text-xs leading-relaxed text-[var(--text)]">
+        <pre className="rounded-xl p-4 overflow-x-auto subtle-scrollbar bg-[var(--bg-subtle)]/70 border border-[var(--border)] font-mono text-xs leading-relaxed text-[var(--text)]">
 {`# Back up private owner originals and published copies
 gcloud storage cp -r gs://${FIREBASE_META.storageBucket}/private/${user?.uid ?? '<owner-uid>'} ./backup/private
 gcloud storage cp -r gs://${FIREBASE_META.storageBucket}/public ./backup/public

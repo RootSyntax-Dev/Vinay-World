@@ -19,6 +19,8 @@ import { EditorialErrorState, EditorialLoadingState } from '@/components/Editori
 import {
   ADMIN_INPUT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  ADMIN_VIEW_LIVE_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -27,6 +29,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { useKeyboardSave } from '../hooks/useKeyboardSave';
@@ -63,6 +66,7 @@ export function CollectionsAdminView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<ShelfForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [slugCustom, setSlugCustom] = useState(false);
@@ -357,6 +361,7 @@ export function CollectionsAdminView() {
       await softDeleteRecord(user.uid, 'collections', selectedId);
       setTrashOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Collection moved to Trash.' });
       await load();
     } catch (err) {
@@ -376,7 +381,16 @@ export function CollectionsAdminView() {
         title="Curated Shelves & Items"
         description="Organize themed collections and manage their nested items."
         actions={
-          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
+          <EditorialButton
+            size="sm"
+            onClick={() =>
+              requestSwitch(() => {
+                startNew();
+                setMobileEditorOpen(true);
+                scrollAdminPanelToTop();
+              })
+            }
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Shelf</span>
           </EditorialButton>
@@ -385,8 +399,8 @@ export function CollectionsAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <ul className="xl:col-span-4 divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <ul className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar`}>
           {shelves.length === 0 ? (
             <li className="p-5 text-xs text-[var(--text-muted)]">No collections yet.</li>
           ) : (
@@ -395,11 +409,21 @@ export function CollectionsAdminView() {
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => requestSwitch(() => void selectShelf(shelf))}
+                  onClick={() =>
+                    requestSwitch(() => {
+                      void selectShelf(shelf);
+                      setMobileEditorOpen(true);
+                      scrollAdminPanelToTop();
+                    })
+                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      requestSwitch(() => void selectShelf(shelf));
+                      requestSwitch(() => {
+                        void selectShelf(shelf);
+                        setMobileEditorOpen(true);
+                        scrollAdminPanelToTop();
+                      });
                     }
                   }}
                   className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
@@ -423,7 +447,7 @@ export function CollectionsAdminView() {
                           e.stopPropagation();
                           void handleMoveShelf(shelf.id, -1);
                         }}
-                        className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                        className="rounded-md p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] disabled:opacity-25 cursor-pointer transition-colors"
                       >
                         <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -436,7 +460,7 @@ export function CollectionsAdminView() {
                           e.stopPropagation();
                           void handleMoveShelf(shelf.id, 1);
                         }}
-                        className="p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-25 cursor-pointer transition-colors"
+                        className="rounded-md p-1 border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] disabled:opacity-25 cursor-pointer transition-colors"
                       >
                         <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -449,7 +473,8 @@ export function CollectionsAdminView() {
           )}
         </ul>
 
-        <div className="xl:col-span-8 space-y-8">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-8`}>
+          <AdminBackToListButton label="Back to Collections" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -478,7 +503,7 @@ export function CollectionsAdminView() {
                     href={`/collections/${encodeURIComponent(selected.slug)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                    className={ADMIN_VIEW_LIVE_CLASS}
                   >
                     <span>View Live</span>
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -564,7 +589,7 @@ export function CollectionsAdminView() {
               <h2 className="font-display text-2xl font-medium text-[var(--text)]">
                 Items in Shelf ({shelfItems.length})
               </h2>
-              <div className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+              <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden">
                 {shelfItems.length === 0 ? (
                   <p className="p-5 text-xs text-[var(--text-muted)]">No items added yet.</p>
                 ) : (
@@ -632,7 +657,7 @@ export function CollectionsAdminView() {
                 )}
               </div>
 
-              <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-5 space-y-4">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-mono text-[11px] text-[var(--text-secondary)]">
                     {editingItemId ? 'Edit Item' : 'Add Item'}
@@ -673,10 +698,10 @@ export function CollectionsAdminView() {
                             key={preset}
                             type="button"
                             onClick={() => setItemYear(preset)}
-                            className={`px-2 py-0.5 text-[10px] font-mono border transition-colors cursor-pointer ${
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-mono border transition-colors cursor-pointer ${
                               itemYear === preset
-                                ? 'border-[var(--accent)] text-[var(--text)] bg-[var(--surface)]'
-                                : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                                ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)] font-medium'
+                                : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
                             }`}
                           >
                             {preset}

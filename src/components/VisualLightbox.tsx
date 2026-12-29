@@ -97,7 +97,7 @@ export function VisualLightbox({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md text-[#f3f1ec] flex flex-col items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-50 bg-black/78 backdrop-blur-xl text-[#f3f1ec] flex flex-col items-center justify-center p-4 sm:p-8"
         >
           {/* Fixed top-left counter */}
           <div className="fixed top-4 left-4 sm:top-6 sm:left-6 z-10 pointer-events-none">

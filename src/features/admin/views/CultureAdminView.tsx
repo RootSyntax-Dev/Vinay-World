@@ -15,6 +15,7 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -22,6 +23,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { useKeyboardSave } from '../hooks/useKeyboardSave';
@@ -58,6 +60,7 @@ export function CultureAdminView() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<CultureForm>(EMPTY);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY));
   const [busy, setBusy] = useState(false);
@@ -193,6 +196,7 @@ export function CultureAdminView() {
       await softDeleteRecord(user.uid, 'culture', selectedId);
       setTrashOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Moved to Trash.' });
       await load();
     } catch (err) {
@@ -212,7 +216,16 @@ export function CultureAdminView() {
         title="Music, Film, Books & Embeds"
         description="Curate personal recommendations and official YouTube or Spotify embeds."
         actions={
-          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
+          <EditorialButton
+            size="sm"
+            onClick={() =>
+              requestSwitch(() => {
+                startNew();
+                setMobileEditorOpen(true);
+                scrollAdminPanelToTop();
+              })
+            }
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Item</span>
           </EditorialButton>
@@ -221,8 +234,8 @@ export function CultureAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-        <div className="xl:col-span-4 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <div className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 space-y-4`}>
           <div className="relative">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
@@ -233,7 +246,7 @@ export function CultureAdminView() {
               className={`${ADMIN_INPUT_CLASS} pl-9`}
             />
           </div>
-          <ul className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+          <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar">
             {filtered.length === 0 ? (
               <li className="p-5 text-xs text-[var(--text-muted)]">No culture entries yet.</li>
             ) : (
@@ -241,14 +254,20 @@ export function CultureAdminView() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => requestSwitch(() => selectItem(item))}
+                    onClick={() =>
+                      requestSwitch(() => {
+                        selectItem(item);
+                        setMobileEditorOpen(true);
+                        scrollAdminPanelToTop();
+                      })
+                    }
                     className={`w-full text-left p-4 space-y-1 cursor-pointer transition-colors ${
                       selectedId === item.id ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <VisibilityLabel visibility={item.visibility} />
-                      <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                      <span className="font-mono text-[11px] capitalize text-[var(--text-muted)]">
                         {item.type}{item.inRotation ? ' · Rotation' : ''}
                       </span>
                     </div>
@@ -261,7 +280,8 @@ export function CultureAdminView() {
           </ul>
         </div>
 
-        <div className="xl:col-span-8 space-y-6">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-6`}>
+          <AdminBackToListButton label="Back to Culture" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -397,14 +417,14 @@ export function CultureAdminView() {
               <ScheduleReadyNotice />
             </div>
 
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4">
-              <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
-                Live Preview
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-4">
+              <p className="font-mono text-[11px] tracking-[0.04em] text-[var(--text-muted)]">
+                Live preview
               </p>
-              <h3 className="font-display text-3xl font-medium text-[var(--text)]">
+              <h3 className="font-display text-3xl font-medium tracking-[-0.02em] text-[var(--text)]">
                 {form.title || 'Untitled item'}
               </h3>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="font-mono text-[11px] capitalize text-[var(--text-muted)]">
                 {[form.type, form.creator, form.year].filter(Boolean).join(' · ')}
               </p>
               {form.reflection && (

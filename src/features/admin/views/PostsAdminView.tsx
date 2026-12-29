@@ -19,6 +19,7 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
   ADMIN_TEXTAREA_CLASS,
+  AdminBackToListButton,
   AdminField,
   AdminSectionHeader,
   ConfirmDialog,
@@ -27,6 +28,7 @@ import {
   ToastBanner,
   UnsavedIndicator,
   VisibilityLabel,
+  scrollAdminPanelToTop,
 } from '../components/AdminPrimitives';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { useKeyboardSave } from '../hooks/useKeyboardSave';
@@ -64,6 +66,7 @@ export function PostsAdminView() {
   const [search, setSearch] = useState('');
   const [visFilter, setVisFilter] = useState<'all' | Visibility>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [form, setForm] = useState<PostForm>(EMPTY_FORM);
   const [savedSnap, setSavedSnap] = useState(JSON.stringify(EMPTY_FORM));
   const [slugCustom, setSlugCustom] = useState(false);
@@ -208,6 +211,7 @@ export function PostsAdminView() {
       await softDeleteRecord(user.uid, 'posts', selectedId);
       setTrashOpen(false);
       startNew();
+      setMobileEditorOpen(false);
       setNotice({ kind: 'success', message: 'Moved to Trash (30-day recovery window).' });
       await load();
     } catch (err) {
@@ -227,7 +231,16 @@ export function PostsAdminView() {
         title="Homepage Stories"
         description="Manage featured personal stories displayed on the homepage. Every new story defaults to Draft."
         actions={
-          <EditorialButton size="sm" onClick={() => requestSwitch(startNew)}>
+          <EditorialButton
+            size="sm"
+            onClick={() =>
+              requestSwitch(() => {
+                startNew();
+                setMobileEditorOpen(true);
+                scrollAdminPanelToTop();
+              })
+            }
+          >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>New Draft</span>
           </EditorialButton>
@@ -236,9 +249,9 @@ export function PostsAdminView() {
 
       <ToastBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         {/* List column */}
-        <div className="xl:col-span-4 space-y-4">
+        <div className={`${mobileEditorOpen ? 'hidden lg:block' : 'block'} lg:col-span-4 space-y-4`}>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -263,7 +276,7 @@ export function PostsAdminView() {
             </select>
           </div>
 
-          <ul className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--bg-subtle)]">
+          <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 overflow-hidden lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto subtle-scrollbar">
             {filtered.length === 0 ? (
               <li className="p-5 text-xs text-[var(--text-muted)]">No stories found.</li>
             ) : (
@@ -271,7 +284,13 @@ export function PostsAdminView() {
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => requestSwitch(() => selectItem(item))}
+                    onClick={() =>
+                      requestSwitch(() => {
+                        selectItem(item);
+                        setMobileEditorOpen(true);
+                        scrollAdminPanelToTop();
+                      })
+                    }
                     className={`w-full text-left p-4 space-y-1.5 cursor-pointer transition-colors ${
                       selectedId === item.id
                         ? 'bg-[var(--surface)]'
@@ -298,7 +317,8 @@ export function PostsAdminView() {
         </div>
 
         {/* Split Editor + Live Preview */}
-        <div className="xl:col-span-8 space-y-5">
+        <div className={`${mobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-8 lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto subtle-scrollbar lg:pr-1 space-y-5`}>
+          <AdminBackToListButton label="Back to Stories" onClick={() => setMobileEditorOpen(false)} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <div className="flex flex-wrap items-center gap-3">
               <VisibilityLabel visibility={selected?.visibility ?? 'draft'} />
@@ -332,7 +352,7 @@ export function PostsAdminView() {
                     href={`/stories/${encodeURIComponent(selected.slug)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-mono border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/40 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors"
                   >
                     <span>View Live</span>
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -373,7 +393,7 @@ export function PostsAdminView() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-            <div className="flex md:hidden gap-4 text-sm">
+            <div className="flex xl:hidden gap-4 text-sm">
               {(['edit', 'preview'] as const).map((tab) => (
                 <button
                   key={tab}
@@ -393,15 +413,15 @@ export function PostsAdminView() {
             <div
               role="group"
               aria-label="Editor layout mode"
-              className="hidden md:inline-flex items-center border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 mb-3"
+              className="hidden xl:inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 mb-3"
             >
               <button
                 type="button"
                 aria-pressed={viewMode === 'edit'}
                 onClick={() => setViewMode('edit')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   viewMode === 'edit'
-                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    ? 'bg-[var(--bg)] text-[var(--text)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -412,9 +432,9 @@ export function PostsAdminView() {
                 type="button"
                 aria-pressed={viewMode === 'split'}
                 onClick={() => setViewMode('split')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   viewMode === 'split'
-                    ? 'bg-[var(--surface)] text-[var(--text)] font-medium shadow-sm'
+                    ? 'bg-[var(--bg)] text-[var(--text)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -424,8 +444,8 @@ export function PostsAdminView() {
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 gap-6 ${viewMode === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
-            <div className={`space-y-4 ${mobileTab === 'preview' ? 'hidden md:block' : ''}`}>
+          <div className={`grid grid-cols-1 gap-6 ${viewMode === 'split' ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
+            <div className={`space-y-4 ${mobileTab === 'preview' ? 'hidden xl:block' : ''}`}>
               <AdminField label="Title">
                 <input
                   type="text"
@@ -513,15 +533,15 @@ export function PostsAdminView() {
             </div>
 
             <div
-              className={`border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-4 ${
-                viewMode === 'edit' ? 'md:hidden' : ''
-              } ${mobileTab === 'edit' ? 'hidden md:block' : ''}`}
+              className={`rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-4 ${
+                viewMode === 'edit' ? 'xl:hidden' : ''
+              } ${mobileTab === 'edit' ? 'hidden xl:block' : ''}`}
             >
-              <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
+              <p className="font-mono text-[11px] tracking-[0.06em] text-[var(--text-muted)]">
                 Live Preview · {readTimeLabel}
               </p>
               {form.coverPublicUrl && (
-                <div className="aspect-[16/10] overflow-hidden bg-[var(--surface)]">
+                <div className="aspect-[16/10] overflow-hidden rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                   <img
                     src={form.coverPublicUrl}
                     alt={form.title || 'Preview'}

@@ -211,7 +211,7 @@ export function VisualsPage() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/40 px-6 py-16 text-center space-y-4">
+              <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/40 px-6 py-16 text-center space-y-4">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   {activeNormalized}
                 </p>
@@ -224,7 +224,7 @@ export function VisualsPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectSeries('All')}
-                  className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-medium text-[var(--text)] hover:border-amber-500/40 transition-colors cursor-pointer"
+                  className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                 >
                   Show all visuals
                 </button>
@@ -243,7 +243,7 @@ export function VisualsPage() {
                         type="button"
                         onClick={() => setLightboxIndex(idx)}
                         aria-label={`Open ${item.title}${item.series ? ` (${item.series})` : ''}`}
-                        className="group relative block w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 transition-colors duration-300 cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60"
+                        className="group relative block w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] transition-colors duration-200 cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/60"
                       >
                         {item.mediaType === 'video' ? (
                           <div className="relative aspect-video">

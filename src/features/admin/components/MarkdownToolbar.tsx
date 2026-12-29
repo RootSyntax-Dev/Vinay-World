@@ -153,7 +153,7 @@ export function MarkdownToolbar({
     <div
       role="toolbar"
       aria-label="Markdown formatting toolbar"
-      className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border border-b-0 border-[var(--border)] bg-[var(--bg-subtle)]"
+      className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-t-lg border border-b-0 border-[var(--border)] bg-[var(--bg-subtle)]"
     >
       <div className="flex flex-wrap items-center gap-0.5">
         {buttons.map(({ action, label, icon: Icon, text }) => (
@@ -164,7 +164,7 @@ export function MarkdownToolbar({
             title={label}
             aria-label={label}
             onClick={() => applyFormat(action)}
-            className="inline-flex items-center justify-center gap-1 min-w-[28px] h-7 px-1.5 text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--border)] rounded-sm transition-colors cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1 min-w-[30px] h-7 px-2 text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--border)] rounded-md transition-colors cursor-pointer disabled:opacity-40"
           >
             {text ? (
               <span className="font-semibold tracking-tight">{text}</span>
@@ -180,10 +180,10 @@ export function MarkdownToolbar({
         disabled={disabled}
         onClick={insertStoryOutline}
         title="Insert 3-section starter outline"
-        className="inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-[var(--surface)] border border-[var(--border)] rounded-sm transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-[var(--bg)] border border-[var(--border)] rounded-md transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
       >
         <FileText className="w-3 h-3" aria-hidden="true" />
-        <span>Insert Story Outline</span>
+        <span>Insert Outline</span>
       </button>
     </div>
   );

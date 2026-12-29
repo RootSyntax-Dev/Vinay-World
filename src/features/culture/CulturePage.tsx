@@ -112,7 +112,7 @@ export function CulturePage() {
             {rotation.length > 0 && (
               <div className="space-y-8">
                 <SectionHeader
-                  indexLabel="01 // ROTATION"
+                  indexLabel="01. Rotation"
                   countLabel={`${rotation.length} ${rotation.length === 1 ? 'item' : 'items'}`}
                   title="In Rotation"
                   subtitle="Albums, films, series, and books currently standing out."
@@ -121,17 +121,16 @@ export function CulturePage() {
                   {rotation.slice(0, 4).map((item) => (
                     <article
                       key={item.id}
-                      className="group flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 p-6 space-y-4 hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
+                      className="group flex flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 p-6 space-y-4 hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
-                            {formatCategoryLabel(item.type)}
-                          </span>
-                          <MetadataLine
-                            items={[item.year, formatEditorialDate(item.publishedAtIso)]}
-                          />
-                        </div>
+                        <MetadataLine
+                          items={[
+                            formatCategoryLabel(item.type),
+                            item.year,
+                            formatEditorialDate(item.publishedAtIso),
+                          ]}
+                        />
                         {item.externalUrl && (
                           <a
                             href={item.externalUrl}
@@ -139,7 +138,7 @@ export function CulturePage() {
                             rel="noopener noreferrer"
                             aria-label={`Open ${item.title}`}
                             title={`Open ${item.title}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--accent)] transition-colors shrink-0"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] transition-colors shrink-0"
                           >
                             <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 hover:translate-x-0.5 hover:-translate-y-0.5" aria-hidden="true" />
                           </a>
@@ -179,7 +178,7 @@ export function CulturePage() {
             <div className="space-y-8">
               <div className="space-y-5">
                 <SectionHeader
-                  indexLabel="02 // SHELF"
+                  indexLabel="02. Shelf"
                   countLabel={`${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`}
                   title="Editorial Shelf"
                   subtitle="Browse all saved music, films, books, and references by category."
@@ -223,14 +222,14 @@ export function CulturePage() {
               </div>
 
               {filtered.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/40 px-6 py-12 text-center space-y-3">
+                <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/40 px-6 py-12 text-center space-y-3">
                   <p className="text-sm text-[var(--text-secondary)]">
                     No entries published in this category yet.
                   </p>
                   <button
                     type="button"
                     onClick={() => setFilter('all')}
-                    className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg)] px-4 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                    className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
                   >
                     Show all entries
                   </button>
@@ -239,18 +238,11 @@ export function CulturePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {filtered.map((item, idx) => (
                     <EditorialReveal key={item.id} delay={Math.min(idx * 0.03, 0.15)} className="h-full">
-                      <article className="group flex flex-col h-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 p-5 sm:p-6 space-y-3.5 hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200">
+                      <article className="group flex flex-col h-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 p-5 sm:p-6 space-y-3.5 hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all duration-200">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
-                              {formatCategoryLabel(item.type)}
-                            </span>
-                            {item.year && (
-                              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                                {item.year}
-                              </span>
-                            )}
-                          </div>
+                          <MetadataLine
+                            items={[formatCategoryLabel(item.type), item.year]}
+                          />
                           {item.externalUrl && (
                             <a
                               href={item.externalUrl}
@@ -258,7 +250,7 @@ export function CulturePage() {
                               rel="noopener noreferrer"
                               aria-label={`Open ${item.title}`}
                               title={`Open ${item.title}`}
-                              className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:text-[var(--accent)] transition-colors shrink-0"
+                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--accent)] transition-colors shrink-0"
                             >
                               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </a>

@@ -146,14 +146,12 @@ export function JournalPage() {
                   <EditorialReveal key={entry.id} delay={Math.min(idx * 0.04, 0.2)}>
                     <Link
                       to={`/journal/${encodeURIComponent(entry.slug)}`}
-                      className="group grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 p-6 sm:p-7 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]/50 items-start hover:border-[var(--border-strong)] dark:hover:border-amber-500/40 hover:-translate-y-0.5 transition-all duration-200"
+                      className="group grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 p-6 sm:p-7 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/60 items-start hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all duration-200"
                     >
-                      <div className="md:col-span-3 space-y-2 pt-1">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] font-mono text-[10px] capitalize text-[var(--text-secondary)]">
-                          {entry.category}
-                        </span>
+                      <div className="md:col-span-3 pt-1">
                         <MetadataLine
                           items={[
+                            entry.category,
                             formatEditorialDate(entry.publishedAtIso),
                             estimateReadTime(entry.bodyMarkdown || entry.excerpt),
                           ]}

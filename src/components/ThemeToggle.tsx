@@ -3,36 +3,44 @@ import { useReadingTheme } from '@/app/ThemeContext';
 
 interface ThemeToggleProps {
   className?: string;
-  variant?: 'default' | 'subtle';
+  variant?: 'default' | 'subtle' | 'pill';
 }
 
-export function ThemeToggle({ className = '', variant = 'default' }: ThemeToggleProps) {
-  const { theme, toggleTheme } = useReadingTheme();
-  const isDark = theme === 'dark';
-
-  const variantClasses =
-    variant === 'subtle'
-      ? 'inline-flex items-center gap-2 py-1 font-mono text-[11px] tracking-[0.06em] text-[var(--text-secondary)] hover:text-[var(--accent)] border-b border-[var(--border-strong)] hover:border-[var(--accent)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
-      : 'inline-flex items-center gap-2 px-3.5 py-2 font-mono text-[11px] tracking-[0.04em] border border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0 min-h-[38px]';
+export function ThemeToggle({ className = '' }: ThemeToggleProps) {
+  const { theme, setTheme } = useReadingTheme();
 
   return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      aria-label={isDark ? 'Switch to light paper reading mode' : 'Switch to obsidian dark mode'}
-      className={`${variantClasses} ${className}`}
+    <div
+      role="group"
+      aria-label="Color theme"
+      className={`inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1 ${className}`}
     >
-      {isDark ? (
-        <>
-          <Sun className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
-          <span>Light paper</span>
-        </>
-      ) : (
-        <>
-          <Moon className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
-          <span>Obsidian dark</span>
-        </>
-      )}
-    </button>
+      <button
+        type="button"
+        aria-pressed={theme === 'light'}
+        onClick={() => setTheme('light')}
+        className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+          theme === 'light'
+            ? 'bg-[var(--text)] text-[var(--bg)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+        }`}
+      >
+        <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>Light</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={theme === 'dark'}
+        onClick={() => setTheme('dark')}
+        className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+          theme === 'dark'
+            ? 'bg-[var(--text)] text-[var(--bg)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+        }`}
+      >
+        <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>Dark</span>
+      </button>
+    </div>
   );
 }

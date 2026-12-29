@@ -333,7 +333,7 @@ export function SiteConfigView() {
             </div>
 
             {/* Coarse Location Privacy Controls */}
-            <div className="border border-[var(--border)] bg-[var(--bg-subtle)] p-5 space-y-4">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-5 space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium text-[var(--text)]">
@@ -396,11 +396,11 @@ export function SiteConfigView() {
 
         {/* Live Preview */}
         <aside className="xl:col-span-5">
-          <div className="xl:sticky xl:top-24 border border-[var(--border)] bg-[var(--bg-subtle)] p-6 space-y-6">
-            <p className="font-mono text-[10px] tracking-[0.08em] uppercase text-[var(--text-muted)]">
+          <div className="xl:sticky xl:top-24 rounded-2xl border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-6 space-y-5">
+            <p className="font-mono text-[11px] tracking-[0.06em] text-[var(--text-muted)]">
               Live Homepage Preview
             </p>
-            <div className="relative overflow-hidden border border-[var(--border)] bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec] min-h-[190px] flex items-end p-6">
+            <div className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-[#f6f4ef] text-[#141413] dark:bg-[#070709] dark:text-[#f3f1ec] min-h-[200px] flex items-end p-6">
               {form.heroPublicUrl && (
                 <>
                   <img

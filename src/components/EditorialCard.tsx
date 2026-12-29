@@ -33,14 +33,15 @@ export function EditorialCard({
     >
       <Link
         to={to}
-        className="flex flex-col h-full bg-black/[0.02] dark:bg-white/[0.02] border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 hover:bg-black/[0.035] dark:hover:bg-white/[0.035] transition-colors duration-300 overflow-hidden"
+        className="flex flex-col h-full rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] transition-colors duration-200 overflow-hidden"
       >
         {imageUrl && (
-          <div className="border-b border-black/10 dark:border-white/10 overflow-hidden">
+          <div className="border-b border-[var(--border)] overflow-hidden">
             <CinematicFrame
               src={imageUrl}
               alt={imageAlt ?? title}
               aspectClass={aspectClass}
+              className="!rounded-none"
               imgClassName="group-hover:scale-[1.03]"
             />
           </div>

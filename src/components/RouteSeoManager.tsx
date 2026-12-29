@@ -106,6 +106,20 @@ function getSeoForPath(pathname: string): RouteSeoEntry {
         'Find verified profile links across platforms and official YouTube and Spotify embeds on Vinay.World.',
     };
   }
+  if (pathname === '/privacy') {
+    return {
+      title: 'Privacy Policy — Vinay.World',
+      description:
+        'Plain-language privacy practices for Vinay.World covering local theme preferences, media metadata checks, owner-only auth, and official embeds.',
+    };
+  }
+  if (pathname === '/terms') {
+    return {
+      title: 'Terms of Use — Vinay.World',
+      description:
+        'Terms governing reading, sharing, original photography ownership, and respectful use of the Vinay.World archive.',
+    };
+  }
   return {
     title: 'Page Not Found — Vinay.World',
     description: 'This page does not exist in Vinay.World.',
